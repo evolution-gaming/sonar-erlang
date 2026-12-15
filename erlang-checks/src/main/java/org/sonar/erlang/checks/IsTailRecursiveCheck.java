@@ -50,8 +50,10 @@ public class IsTailRecursiveCheck extends SquidCheck<LexerlessGrammar> {
       return;
     }
     actualArity = "";
-    actualModule = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr)
-      .getFirstChild(ErlangGrammarImpl.atom).getTokenOriginalValue();
+    // Header files (.hrl) have no -module attribute
+    AstNode moduleAttr = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr);
+    AstNode moduleName = moduleAttr == null ? null : moduleAttr.getFirstChild(ErlangGrammarImpl.atom);
+    actualModule = moduleName == null ? "" : moduleName.getTokenOriginalValue();
     lastClauseLine = 0;
   }
 
@@ -64,6 +66,10 @@ public class IsTailRecursiveCheck extends SquidCheck<LexerlessGrammar> {
       * Not in a module attribute
       */
       && node.getFirstAncestor(ErlangGrammarImpl.defineAttr) == null
+      /*
+       * Inside a function clause (not a top-level macro call or attribute)
+       */
+      && node.getFirstAncestor(ErlangGrammarImpl.functionClause) != null
       /*
        * Recursive call
        */

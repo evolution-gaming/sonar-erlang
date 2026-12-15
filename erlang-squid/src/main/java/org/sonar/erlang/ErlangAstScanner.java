@@ -89,7 +89,10 @@ public final class ErlangAstScanner {
     /* Classes = modules */
     builder.withSquidAstVisitor(new SourceCodeBuilderVisitor<>(
             (parentSourceCode, astNode) -> {
-              String className = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr).getFirstChild(ErlangGrammarImpl.atom).getTokenValue();
+              // Header files (.hrl) have no -module attribute
+              AstNode moduleAttr = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr);
+              AstNode moduleName = moduleAttr == null ? null : moduleAttr.getFirstChild(ErlangGrammarImpl.atom);
+              String className = moduleName == null ? "" : moduleName.getTokenValue();
               SourceClass cls = new SourceClass(className + ":"
                 + astNode.getToken().getLine());
               cls.setStartAtLine(astNode.getTokenLine());

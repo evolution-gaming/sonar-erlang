@@ -86,7 +86,10 @@ public class MethodMustHaveSpecs extends SquidCheck<LexerlessGrammar> {
   }
 
   private boolean checkAttribute(AstNode node) {
-    return node.getPreviousSibling().getType().equals(ErlangGrammarImpl.spec);
+    // The function can be the first form of its parent (e.g. first form in an
+    // .hrl file or inside an -ifdef/-if block), so there may be no previous sibling
+    AstNode previous = node.getPreviousSibling();
+    return previous != null && previous.getType().equals(ErlangGrammarImpl.spec);
   }
 
   public void setDefaultSpecsType(String specsType) {

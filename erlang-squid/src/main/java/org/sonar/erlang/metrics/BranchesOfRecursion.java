@@ -44,8 +44,10 @@ public class BranchesOfRecursion extends SquidCheck<LexerlessGrammar> {
       return;
     }
     actualArity = "";
-    actualModule = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr)
-      .getFirstChild(ErlangGrammarImpl.atom).getTokenOriginalValue();
+    // Header files (.hrl) have no -module attribute
+    AstNode moduleAttr = astNode.getFirstDescendant(ErlangGrammarImpl.moduleAttr);
+    AstNode moduleName = moduleAttr == null ? null : moduleAttr.getFirstChild(ErlangGrammarImpl.atom);
+    actualModule = moduleName == null ? "" : moduleName.getTokenOriginalValue();
   }
 
   @Override
@@ -53,7 +55,10 @@ public class BranchesOfRecursion extends SquidCheck<LexerlessGrammar> {
     if (ast.getType().equals(ErlangGrammarImpl.functionDeclaration)) {
       actualArity = getArity(ast.getFirstChild(ErlangGrammarImpl.functionClause));
     }
-    if (ast.getType().equals(ErlangGrammarImpl.callExpression) && getArityFromCall(ast).equals(actualArity)) {
+    if (ast.getType().equals(ErlangGrammarImpl.callExpression)
+      // Only calls inside a function clause (not top-level macro forms or attributes)
+      && ast.getFirstAncestor(ErlangGrammarImpl.functionClause) != null
+      && getArityFromCall(ast).equals(actualArity)) {
       getContext().peekSourceCode().add(ErlangMetric.BRANCHES_OF_RECURSION, 1);
     }
   }

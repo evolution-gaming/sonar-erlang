@@ -206,9 +206,18 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
   macroLiteralVarName,
   stringLiterals,
   stringConcatenation,
-  guardedPattern, atomOrIdentifier, moduleAttrTags, mapCreate, mapUpdate, mapCreateUpdate, mapComprehension, map;
+  guardedPattern, atomOrIdentifier, moduleAttrTags, mapCreate, mapUpdate, mapCreateUpdate, mapComprehension, map,
+  // OTP 25+ syntax
+  ifAttr, elifAttr, maybeKeyword, elseKeyword, maybeMatch, maybeExpression, maybeStatements, maybeStatement,
+  maybeMatchExpression, generator, zipop, strictArrowback, strictDoubleArrowback,
+  // OTP 29 native records (EEP-79)
+  recordName, reservedWordAtom,
+  // forms found in real code (checked against the OTP 29 sources)
+  macroClause, macroElement, postfixExpression, recordOrMapSuffix, attrBodyToken;
 
-  public static final String EXP = "([Ee][-]?+[0-9_]++)";
+  /** Decimal digits, optionally separated by single underscores (OTP 23+, e.g. 15_000). */
+  public static final String DIGITS = "[0-9]++(?:_[0-9]++)*+";
+  public static final String EXP = "([Ee][-+]?+" + DIGITS + ")";
   public static final String ESCAPE_SEQUENCE =
     "(\\$\\\\b)|(\\$\\\\d)|(\\$\\\\e)|(\\$\\\\f)|(\\$\\\\n)|(\\$\\\\r)|(\\$\\\\s)|(\\$\\\\t)|(\\$\\\\v)|(\\$\\\\')|(\\$\\\\\")|(\\$\\\\\\\\)"
       + "|(\\$\\\\\\^[A-Za-z])"
@@ -216,26 +225,56 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       + "|(\\$\\\\x[A-F0-9]{1,2})"
       + "|(\\$\\\\[0-7]{1,3})";
 
+  /**
+   * Character literal: $a, $\n, $\x0b, $\x{1F600}, $\012, $\^A, $\^?, and non-ASCII characters such as $À.
+   */
+  public static final String CHAR_LITERAL =
+    "\\$(?:\\\\(?:x\\{[0-9A-Fa-f]++\\}|x[0-9A-Fa-f]{1,2}|[0-7]{1,3}|\\^[\\s\\S]|[\\s\\S])|[\\s\\S])";
+
   public static final String NUMERIC_LITERAL = "(?:"
-    + "[0-9]++\\.([0-9]++)" + EXP + "?"
-    + "|[0-9]++\\#([0-9A-Fa-f]++)?+"
-    + "|[0-9]++"
-    + "|" + ESCAPE_SEQUENCE
-    // parsing things like: '$a' or '$\]' '$\n'
-    + "|\\$\\\\?[\\x00-\\x7F]"
+    + DIGITS + "\\.(" + DIGITS + ")" + EXP + "?"
+    // Base#Digits with base 2..36, e.g. 16#FF_FF, 2#1010, 36#Zz
+    + "|" + DIGITS + "\\#([0-9A-Za-z]++(?:_[0-9A-Za-z]++)*+)?+"
+    + "|" + DIGITS
+    + "|" + CHAR_LITERAL
     + ")";
 
   public static final String LITERAL = "(?:"
-    + "\"([^\"\\\\]*+(\\\\[\\s\\S])?+)*+\")";
+    // OTP 27 triple-quoted strings, optionally as sigil: """ ... """ (3+ quotes, closed by the same count)
+    + "(?:~[bBsS]?)?(\"{3,})[\\s\\S]*?\\1(?!\")"
+    // OTP 27 verbatim sigils ~B / ~S: a backslash is not an escape character, e.g. ~B"\" or ~S[a\]
+    + "|~[BS](?:" + verbatim("\"", "\"") + "|" + verbatim("\\(", "\\)") + "|" + verbatim("\\[", "\\]")
+    + "|" + verbatim("\\{", "\\}") + "|" + verbatim("<", ">") + "|" + verbatim("/", "/")
+    + "|" + verbatim("\\|", "\\|") + "|" + verbatim("'", "'") + "|" + verbatim("`", "`") + "|" + verbatim("#", "#") + ")"
+    // regular strings, optionally as OTP 27 sigil: "..." / ~"..." / ~b"..." / ~s"..."
+    + "|(?:~[bs]?)?\"([^\"\\\\]*+(\\\\[\\s\\S])?+)*+\""
+    // OTP 27 sigils with other delimiters: ~s(...) ~[...] ~{...} ~<...> ~/.../ ~|...| ~'...' ~`...` ~#...#
+    + "|~[bs]?(?:"
+    + sigil("\\(", "\\)") + "|" + sigil("\\[", "\\]") + "|" + sigil("\\{", "\\}") + "|" + sigil("<", ">")
+    + "|" + sigil("/", "/") + "|" + sigil("\\|", "\\|") + "|" + sigil("'", "'") + "|" + sigil("`", "`")
+    + "|" + sigil("#", "#")
+    + "))";
 
   public static final String COMMENT = "(?:"
     + "%[^\\n\\r]*+)";
 
   public static final String WHITESPACE = "[\\n\\r\\t\\u000B\\f\\u0020\\u00A0\\uFEFF\\p{Zs}]";
 
-  public static final String IDENTIFIER = "^[A-Z_][a-zA-Z0-9_@]*";
+  /** Letters, digits, '_' and '@', including the Latin-1 letters Erlang accepts in names. */
+  private static final String NAME_CHARS = "[a-zA-Z0-9_@\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF]";
 
-  public static final String ATOM = "('[^'\\n\\r]*')|^[a-z][a-zA-Z0-9_@]*";
+  public static final String IDENTIFIER = "^[A-Z_\\u00C0-\\u00D6\\u00D8-\\u00DE]" + NAME_CHARS + "*";
+
+  /** Quoted atom with escape sequences, e.g. '\'' or 'a\\b'. */
+  public static final String QUOTED_ATOM = "'(?:[^'\\\\\\n\\r]|\\\\[\\s\\S])*+'";
+
+  public static final String ATOM = "(" + QUOTED_ATOM + ")|^[a-z\\u00DF-\\u00F6\\u00F8-\\u00FF]" + NAME_CHARS + "*";
+
+  /**
+   * A '.' inside a form. The dot that ends a form is followed by whitespace, a comment or the end of input.
+   * Runs of dots ('..' in ranges such as 0 .. 255, '...' in [T, ...]) are never the end of a form.
+   */
+  public static final String INNER_DOT = "\\.\\.++|\\.(?![\\s%]|\\z)";
 
   // public static final String IDENTIFIER = "('[^'\n\r]*')"
   // + "|^(?!\\$)(\\p{javaJavaIdentifierStart}++[\\p{javaJavaIdentifierPart}@]*+)";
@@ -281,6 +320,16 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(stringLiteral).is(
       b.sequence(b.regexp(LITERAL), spacing));
 
+    // One token of an attribute body that is skipped rather than parsed (-type, -spec, -record, -define).
+    // Strings, quoted atoms and characters are taken whole, so a '.', ')' or '%' inside them does not end the body.
+    b.rule(attrBodyToken).is(b.firstOf(
+      b.regexp(LITERAL),
+      b.regexp(QUOTED_ATOM),
+      b.regexp(CHAR_LITERAL),
+      b.regexp(INNER_DOT),
+      b.regexp("[^.\"'$~%\\s()]++"),
+      b.regexp("[()~$]")), spacing).skip();
+
     /*
      * TODO use the keywords directly
      */
@@ -313,28 +362,11 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       "when",
       "xor"), b.nextNot(letterOrDigit));
 
-    b.rule(moduleAttrTags).is(b.firstOf(
-      "ifdef",
-      "ifndef",
-      "else",
-      "endif",
-      "module",
-      "export",
-      "compile",
-      "define",
-      "import",
-      "file",
-      "behaviour",
-      "on_load",
-      "file",
-      "include",
-      "ignore_xref",
-      "author",
-      "include_lib",
-      "export_type",
-      "deprecated",
-      "asn1_info"
-      ));
+    // Whole-word match, so that e.g. -moduledoc or -filename are not taken for -module / -file
+    b.rule(moduleAttrTags).is(b.regexp("(?:"
+      + "ifdef|ifndef|if|elif|else|endif|module|export|compile|define|import|file|behaviour|on_load"
+      + "|include|ignore_xref|author|include_lib|export_type|deprecated|asn1_info"
+      + ")(?![a-zA-Z0-9_@])"));
 
     b.rule(letterOrDigit).is(b.regexp("\\p{javaJavaIdentifierPart}"));
 
@@ -363,7 +395,8 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(minus).is(punctuator("-", b.nextNot(b.firstOf(">", "-")), b));
     b.rule(star).is(punctuator("*", b));
     b.rule(div).is(punctuator("/", b.nextNot("="), b));
-    b.rule(lt).is(punctuator("<", b.nextNot(b.firstOf("=", "<")), b));
+    // "<-", "<:-" and "<:=" are generator tokens, never "<" followed by something else
+    b.rule(lt).is(punctuator("<", b.nextNot(b.firstOf("=", "<", "-", ":")), b));
     b.rule(gt).is(punctuator(">", b.nextNot(b.firstOf("=", ">")), b));
     b.rule(le).is(punctuator("=<", b));
     b.rule(ge).is(punctuator(">=", b));
@@ -384,6 +417,12 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(questionmark).is(punctuator("?", b));
     b.rule(mapA).is(punctuator("=>", b));
     b.rule(mapU).is(punctuator(":=", b));
+    // OTP 25 maybe expression: Pattern ?= Expr
+    b.rule(maybeMatch).is(punctuator("?=", b));
+    // OTP 28 strict generators and zip generators
+    b.rule(strictArrowback).is(punctuator("<:-", b));
+    b.rule(strictDoubleArrowback).is(punctuator("<:=", b));
+    b.rule(zipop).is(punctuator("&&", b));
   }
 
   private static void keywords(LexerlessGrammarBuilder b) {
@@ -415,6 +454,9 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(tryKeyword).is(keyword("try", b));
     b.rule(whenKeyword).is(keyword("when", b));
     b.rule(xorKeyword).is(keyword("xor", b));
+    // Not reserved in the keyword rule: code compiled without maybe_expr may still use them as atoms
+    b.rule(maybeKeyword).is(keyword("maybe", b));
+    b.rule(elseKeyword).is(keyword("else", b));
   }
 
   private static void module(LexerlessGrammarBuilder b) {
@@ -423,24 +465,29 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       moduleElement
       ));
 
-    b.rule(moduleElement).is(b.firstOf(moduleHeadAttr, b.sequence(macroLiteral, dot), functionDeclaration)).skipIfOneChild();
+    b.rule(moduleElement).is(b.firstOf(moduleHeadAttr, macroElement, functionDeclaration)).skipIfOneChild();
+    // A form made only of macro calls, e.g. ?FIELDS(a); ?FIELDS(b).  (each one expands to function clauses)
+    b.rule(macroElement).is(macroLiteral, b.zeroOrMore(semi, macroLiteral), dot);
 
     b.rule(moduleHeadAttr).is(b.firstOf(moduleAttr, fileAttr, exportAttr, compileAttr, defineAttr,
       importAttr, typeSpec, spec, recordAttr, flowControlAttr, behaviourAttr, genericAttr, anyAttr)).skipIfOneChild();
 
-    b.rule(recordAttr).is(minus, semiKeyword("record", b),
-      lparenthesis,
-      b.zeroOrMore(
-        b.nextNot(b.sequence(rparenthesis, spacing, dot)),
-        b.regexp("."), spacing),
-      rparenthesis, dot);
+    // -record(name, {...}). and OTP 29 (EEP-79) native records: -record #name{a, b = 1 :: integer()}.
+    // The body is scanned token by token (like -type/-spec) up to the dot that ends the form.
+    b.rule(recordAttr).is(minus, semiKeyword("record", b), b.next(b.firstOf("(", "#")),
+      b.zeroOrMore(attrBodyToken), dot);
 
     b.rule(flowControlAttr).is(
-      b.firstOf(ifdefAttr, ifndefAttr),
-      b.zeroOrMore(b.firstOf(moduleHeadAttr, functionDeclaration)),
-      b.optional(elseAttr,
-        b.zeroOrMore(b.firstOf(moduleHeadAttr, functionDeclaration))),
+      b.firstOf(ifdefAttr, ifndefAttr, ifAttr),
+      b.zeroOrMore(moduleElement),
+      b.zeroOrMore(elifAttr, b.zeroOrMore(moduleElement)),
+      b.optional(elseAttr, b.zeroOrMore(moduleElement)),
       endifAttr);
+
+    // -if(Expr). / -elif(Expr). preprocessor conditionals
+    b.rule(ifAttr).is(minus, semiKeyword("if", b), lparenthesis, expression, rparenthesis, dot);
+
+    b.rule(elifAttr).is(minus, semiKeyword("elif", b), lparenthesis, expression, rparenthesis, dot);
 
     b.rule(ifdefAttr).is(minus, semiKeyword("ifdef", b), lparenthesis, atomOrIdentifier, rparenthesis, dot);
 
@@ -454,17 +501,12 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(exportAttr).is(minus, semiKeyword("export", b), lparenthesis, funcExport, rparenthesis, dot);
     b.rule(compileAttr).is(minus, semiKeyword("compile", b), lparenthesis, primaryExpression, rparenthesis, dot);
 
+    // -define(NAME, Body). / -define(NAME(Args), Body). / -define(NAME).
+    // The body need not be an expression, so it is scanned token by token up to the closing ")."
     b.rule(defineAttr).is(minus, semiKeyword("define", b),
       lparenthesis,
-      b.sequence(
-        b.firstOf(
-          funcDecl,
-          primaryExpression
-        ),
-        comma,
-        b.zeroOrMore(
-          b.nextNot(b.sequence(rparenthesis, spacing, dot)),
-          b.regexp("."), spacing)),
+      b.firstOf(funcDecl, primaryExpression),
+      b.optional(comma, b.zeroOrMore(b.nextNot(rparenthesis, dot), attrBodyToken)),
       rparenthesis, dot);
 
     b.rule(importAttr).is(minus, semiKeyword("import", b), lparenthesis, b.firstOf(macroLiteral, atom), comma,
@@ -489,9 +531,14 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
         semiKeyword("deprecated", b),
         semiKeyword("asn1_info", b),
         semiKeyword("export_types", b)),
-      lparenthesis, b.firstOf(funcArity, primaryExpression), rparenthesis, dot);
+      lparenthesis, b.firstOf(funcArity, expression), rparenthesis, dot);
 
-    b.rule(anyAttr).is(minus, b.sequence(b.nextNot(moduleAttrTags), atom), lparenthesis, primaryExpression, rparenthesis, dot);
+    // Custom attributes: -name(Expr, ...). or -name Expr. (e.g. -feature(maybe_expr, enable). -gateway(#{...}). -doc "...".)
+    b.rule(anyAttr).is(minus, b.sequence(b.nextNot(moduleAttrTags), atom),
+      b.firstOf(
+        b.sequence(lparenthesis, expression, b.zeroOrMore(comma, expression), rparenthesis),
+        expression),
+      dot);
 
     // TODO: is it possible to have something like: -export().?
     b.rule(funcExport).is(lbracket, b.zeroOrMore(funcArity, b.zeroOrMore(comma, funcArity)), rbracket);
@@ -499,12 +546,19 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
 
   private static void functions(LexerlessGrammarBuilder b) {
     b.rule(spec).is(minus, b.firstOf(semiKeyword("spec", b), semiKeyword("callback", b)),
-      b.zeroOrMore(b.firstOf(b.regexp("\\.(\\.+|.)"), b.regexp("[^\\.]")), spacing), dot);
+      b.zeroOrMore(attrBodyToken), dot);
 
-    b.rule(typeSpec).is(minus, b.firstOf(semiKeyword("type", b), semiKeyword("opaque", b)),
-      b.zeroOrMore(b.firstOf(b.regexp("\\.(\\.+|.)"), b.regexp("[^\\.]")), spacing), dot);
+    // -nominal: OTP 28 nominal types
+    b.rule(typeSpec).is(minus, b.firstOf(semiKeyword("type", b), semiKeyword("opaque", b), semiKeyword("nominal", b)),
+      b.zeroOrMore(attrBodyToken), dot);
 
-    b.rule(functionDeclaration).is(functionClause, b.zeroOrMore(semi, functionClause), dot);
+    // Clauses can also come from macros, e.g.  f(a) -> 1; ?MORE_CLAUSES(f).
+    b.rule(functionDeclaration).is(
+      b.zeroOrMore(macroClause, semi),
+      functionClause,
+      b.zeroOrMore(semi, b.firstOf(functionClause, macroClause)),
+      dot);
+    b.rule(macroClause).is(macroLiteral, b.next(b.firstOf(semi, dot)));
     b.rule(functionClause).is(clauseHead, arrow, clauseBody);
     b.rule(clauseHead).is(funcDecl, b.optional(guardSequenceStart));
     b.rule(clauseBody).is(statements);
@@ -540,12 +594,24 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
         primaryExpression)
     ).skipIfOneChild();
 
+    // Record name after '#'. OTP 29 (EEP-79) native records add #mod:name{...},
+    // #_{...} (anonymous, '_' is matched as identifier) and reserved words as names (#if{...}).
+    b.rule(recordName).is(
+      b.firstOf(
+        b.sequence(b.firstOf(atom, macroLiteralSimple), colon, b.firstOf(atomOrIdentifier, reservedWordAtom)),
+        primaryExpression,
+        reservedWordAtom)
+    ).skipIfOneChild();
+
+    b.rule(reservedWordAtom).is(b.regexp("(?:after|andalso|and|band|begin|bnot|bor|bsl|bsr|bxor|case|catch"
+      + "|cond|div|else|end|fun|if|let|maybe|not|of|orelse|or|receive|rem|try|when|xor)(?![a-zA-Z0-9_@])"), spacing);
+
     b.rule(recordAccess).is(
       stringConcatenation,
       b.zeroOrMore(
         b.firstOf(
           // in defines a record might have an identifier to access a field
-          b.sequence(numbersign, primaryExpression, b.optional(".", atomOrIdentifier)),
+          b.sequence(numbersign, recordName, b.optional(".", atomOrIdentifier)),
           b.sequence(macroLiteral, b.optional(".", primaryExpression)))
       )
       ).skipIfOneChild();
@@ -553,7 +619,8 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(recordCreate).is(
       b.firstOf(
         recordAccess,
-        b.oneOrMore(numbersign, b.nextNot(lcurlybrace), primaryExpression)),
+        // #name / #name.field (field index), also with a macro as name: #?TAB.key
+        b.oneOrMore(numbersign, b.nextNot(lcurlybrace), recordName, b.optional(".", atomOrIdentifier))),
       b.optional(
         lcurlybrace,
         b.optional(assignmentExpression,
@@ -572,11 +639,11 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       rcurlybrace
     );
 
-    b.rule(mapCreateUpdate).is(
-      expression,
-      b.firstOf(mapU, mapA),
-      expression
-    );
+    b.rule(mapCreateUpdate).is(b.firstOf(
+      b.sequence(expression, b.firstOf(mapU, mapA), expression),
+      // a macro that expands to one or more associations: #{a => 1, ?MORE_FIELDS}
+      b.sequence(macroLiteral, b.next(b.firstOf(comma, rcurlybrace)))
+    ));
 
     b.rule(mapUpdate).is(
       stringConcatenation,
@@ -602,6 +669,8 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       expression,
       mapA,
       expression,
+      // OTP 29 (EEP-78) multi-valued map comprehensions: #{K => V, V => K || K := V <- M}
+      b.zeroOrMore(comma, expression, mapA, expression),
       listcomp,
       qualifier,
       b.zeroOrMore(comma, qualifier),
@@ -622,16 +691,26 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     // should be refactored
     b.rule(listLiteral).is(lbracket, b.optional(
       b.firstOf(
-        b.sequence(expression, listcomp, qualifier, b.zeroOrMore(comma, qualifier)),
+        // OTP 29 (EEP-78) multi-valued comprehensions: [X, X + 1 || X <- L]
+        b.sequence(expression, b.zeroOrMore(comma, expression), listcomp, qualifier, b.zeroOrMore(comma, qualifier)),
         b.sequence(expression, b.zeroOrMore(b.firstOf(comma, expression)), b.optional(pipe, expression)))),
       rbracket);
 
     // should be refactored as well
+    // generators (optionally zipped with && in OTP 28) or filters
     b.rule(qualifier).is(
       b.firstOf(
-        b.sequence(expression, mapU, expression),
-        b.sequence(expression, arrowback, expression),
+        b.sequence(generator, b.zeroOrMore(zipop, generator)),
         expression
+      )
+    );
+
+    b.rule(generator).is(
+      b.firstOf(
+        // map generator: K := V <- Map (strict: <:-)
+        b.sequence(expression, mapU, expression, b.firstOf(strictArrowback, arrowback), expression),
+        // list generator (<- / <:-) and binary generator (<= / <:=)
+        b.sequence(expression, b.firstOf(strictArrowback, arrowback, strictDoubleArrowback, doublearrowback), expression)
       )
     );
 
@@ -647,13 +726,14 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
     b.rule(macroLiteralVarName).is(questionmark, questionmark, identifier);
 
     b.rule(tupleLiteral).is(lcurlybrace, b.zeroOrMore(b.firstOf(comma, expression)), rcurlybrace);
-    b.rule(binaryLiteral).is(b.firstOf(lbracket, binstart), b.firstOf(b.sequence(b.sequence(assignmentExpression, listcomp,
-      b.oneOrMore(binaryQualifier)), b.zeroOrMore(b.firstOf(comma, assignmentExpression))), b.zeroOrMore(b.firstOf(
-      comma, binaryElement))), b.firstOf(binend, rbracket));
-    b.rule(binaryQualifier).is(b.firstOf(
-      b.sequence(binaryLiteral, doublearrowback, expression), b.sequence(
-        primaryExpression, arrowback, expression, b.zeroOrMore(comma, expression)
-        )));
+    b.rule(binaryLiteral).is(b.firstOf(
+      // binary comprehension << Expr || Qualifiers >>; OTP 29 (EEP-78) allows several expressions
+      b.sequence(binstart, expression, b.zeroOrMore(comma, expression), listcomp, binaryQualifier, binend),
+      // kept from the old grammar: a list comprehension over binaries, [ <<X>> || <<X>> <= Bin ]
+      b.sequence(lbracket, expression, b.zeroOrMore(comma, expression), listcomp, binaryQualifier, rbracket),
+      b.sequence(b.firstOf(lbracket, binstart), b.zeroOrMore(b.firstOf(comma, binaryElement)), b.firstOf(binend, rbracket))));
+    // generators (list, binary, map, strict, zipped) and filters, as in list comprehensions
+    b.rule(binaryQualifier).is(qualifier, b.zeroOrMore(comma, qualifier));
 
     b.rule(binaryElement).is(
       b.sequence(expression,
@@ -678,7 +758,8 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
         )
       );
     b.rule(memberExpression).is(
-      b.firstOf(ifExpression, funExpression, caseExpression, tryExpression, receiveExpression, blockExpression, guardedPattern))
+      b.firstOf(ifExpression, funExpression, caseExpression, tryExpression, receiveExpression, blockExpression,
+        maybeExpression, guardedPattern))
       .skipIfOneChild();
 
     /*
@@ -686,19 +767,34 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
      */
     b.rule(callExpression).is(
       b.firstOf(
-        b.sequence(b.optional(callExpressionFirstMember, colon), callExpressionSecondMember, arguments),
-        memberExpression)).skipIfOneChild();
+        b.sequence(callExpressionFirstMember, colon, callExpressionSecondMember, arguments),
+        b.sequence(b.nextNot(questionmark), callExpressionSecondMember, arguments),
+        // a macro that expands to a fun, called right away: ?F(A)(B)
+        b.sequence(b.next(questionmark), callExpressionFirstMember, arguments),
+        postfixExpression)).skipIfOneChild();
     // TODO Added by Dinesh to get rid of the AstNode.getChild(int) calls in IsTailRecursiveCheck.getArityFromCall(), but should be improved
     b.rule(callExpressionFirstMember).is(memberExpression);
-    b.rule(callExpressionSecondMember).is(memberExpression);
+    // Mod:?NAME(Args) takes the function name from a macro, e.g. Mod:?FUNCTION_NAME(A)
+    b.rule(callExpressionSecondMember).is(b.firstOf(b.sequence(macroLiteralSimple, b.next(lparenthesis)), memberExpression));
+
+    // Record and map operations on any expression: #r{}#r.f, (f())#{a => 1}, case ... end#r{f = 1}
+    b.rule(postfixExpression).is(memberExpression, b.zeroOrMore(recordOrMapSuffix)).skipIfOneChild();
+    b.rule(recordOrMapSuffix).is(numbersign, b.firstOf(
+      b.sequence(lcurlybrace, b.optional(mapCreateUpdate, b.zeroOrMore(comma, mapCreateUpdate)), rcurlybrace),
+      b.sequence(recordName, b.optional(b.firstOf(
+        b.sequence(lcurlybrace, b.optional(assignmentExpression, b.zeroOrMore(comma, assignmentExpression)), rcurlybrace),
+        b.sequence(".", atomOrIdentifier))))));
 
     b.rule(arguments).is(lparenthesis, b.optional(expression, b.zeroOrMore(comma, expression)),
       rparenthesis);
     b.rule(unaryExpression).is(b.firstOf(
       // handle things like: -12, -A, -func(A), -(6+3), bnot A
       // TODO why do we have notKeyword and minus here??
-      b.sequence(b.optional(b.firstOf(bnotKeyword, minus)), callExpression),
-      b.sequence(notKeyword, callExpression))).skipIfOneChild();
+      b.sequence(b.optional(b.firstOf(bnotKeyword, minus, plus)), callExpression),
+      b.sequence(notKeyword, callExpression),
+      // 'catch' is a prefix operator with the lowest precedence, so it can be the right operand
+      // of any operator and takes the rest of the expression: A andalso catch f(), X = catch g()
+      b.sequence(catchKeyword, expression))).skipIfOneChild();
     b.rule(otherArithmeticExpression).is(unaryExpression,
       b.zeroOrMore(b.firstOf(divKeyword, remKeyword), unaryExpression)).skipIfOneChild();
     b.rule(multiplicativeExpression).is(otherArithmeticExpression,
@@ -747,7 +843,8 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
       b.sequence(functionDeclarationsNoName, endKeyword)), b.optional(arguments));
     b.rule(functionDeclarationsNoName).is(functionDeclarationNoName, b.zeroOrMore(semi,
       functionDeclarationNoName));
-    b.rule(functionDeclarationNoName).is(arguments, b.optional(guardSequenceStart), arrow, statements);
+    // fun (A) -> ... end, or a named fun: fun Loop(A) -> ... Loop(B) ... end
+    b.rule(functionDeclarationNoName).is(b.optional(identifier), arguments, b.optional(guardSequenceStart), arrow, statements);
 
     b.rule(sendExpression).is(assignmentExpression, b.optional(exclamation, assignmentExpression)).skipIfOneChild();
 
@@ -767,7 +864,15 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
 
     b.rule(blockExpression).is(beginKeyword, statements, endKeyword);
 
-    b.rule(expression).is(b.optional(catchKeyword), sendExpression);
+    // OTP 25: maybe Pattern ?= Expr, ... [else Pattern -> Body; ...] end
+    b.rule(maybeExpression).is(maybeKeyword, maybeStatements,
+      b.optional(elseKeyword, patternStatements), endKeyword);
+    b.rule(maybeStatements).is(maybeStatement, b.zeroOrMore(comma, maybeStatement));
+    b.rule(maybeStatement).is(b.firstOf(maybeMatchExpression, statement)).skip();
+    b.rule(maybeMatchExpression).is(pattern, maybeMatch, expression);
+
+    // 'catch' can be nested: catch catch gen_tcp:close(Port)
+    b.rule(expression).is(b.zeroOrMore(catchKeyword), sendExpression);
   }
 
   /**
@@ -813,6 +918,20 @@ public enum ErlangGrammarImpl implements GrammarRuleKey {
 
   private static Object semiKeyword(String value, LexerlessGrammarBuilder b) {
     return b.sequence(value, b.nextNot(letterOrDigit), spacing);
+  }
+
+  /**
+   * Regex for an OTP 27 sigil body between {@code open} and {@code close} (both regex-escaped), allowing backslash escapes.
+   */
+  private static String sigil(String open, String close) {
+    return open + "(?:[^" + close + "\\\\]|\\\\[\\s\\S])*+" + close;
+  }
+
+  /**
+   * Regex for an OTP 27 verbatim sigil body (~B, ~S): no escape sequences, it ends at the first {@code close}.
+   */
+  private static String verbatim(String open, String close) {
+    return open + "[^" + close + "]*+" + close;
   }
 
 }

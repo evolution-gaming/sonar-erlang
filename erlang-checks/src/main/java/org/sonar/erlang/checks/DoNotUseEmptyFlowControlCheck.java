@@ -43,6 +43,8 @@ public class DoNotUseEmptyFlowControlCheck extends SquidCheck<LexerlessGrammar> 
    final List<ErlangGrammarImpl> flowControls = ImmutableList.of(
     ErlangGrammarImpl.ifdefAttr,
     ErlangGrammarImpl.ifndefAttr,
+    ErlangGrammarImpl.ifAttr,
+    ErlangGrammarImpl.elifAttr,
     ErlangGrammarImpl.elseAttr,
     ErlangGrammarImpl.endifAttr
   );
