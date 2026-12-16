@@ -27,6 +27,9 @@ import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -40,17 +43,14 @@ public class WeakCipherAlgorithmCheck extends AbstractCallCheck {
 
   private static final Pattern WEAK = Pattern.compile("(?:des|blowfish|bf_|rc2|rc4).*+|.*_ecb");
 
+  /** crypto functions whose first argument is the cipher (block_*, stream_init: removed in OTP 24, still in old code). */
+  private static final Set<String> CIPHER_FUNCTIONS = new HashSet<>(Arrays.asList(
+    "crypto_one_time", "crypto_init", "crypto_one_time_aead", "crypto_one_time_aead_init", "crypto_dyn_iv_init",
+    "block_encrypt", "block_decrypt", "stream_init"));
+
   @Override
   protected void visitCall(ErlangCall call) {
-    if (!call.isModule("crypto")) {
-      return;
-    }
-    String name = call.function();
-    boolean cipherCall = "crypto_one_time".equals(name) || "crypto_init".equals(name)
-      || "crypto_one_time_aead".equals(name) || "crypto_one_time_aead_init".equals(name)
-      || "crypto_dyn_iv_init".equals(name) || "block_encrypt".equals(name) || "block_decrypt".equals(name)
-      || "stream_init".equals(name);
-    if (!cipherCall) {
+    if (!call.isModule("crypto") || !CIPHER_FUNCTIONS.contains(call.function())) {
       return;
     }
     String cipher = ErlangAst.atomValue(call.argument(0));

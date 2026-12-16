@@ -47,9 +47,17 @@ public class InsecureRandomCheck extends AbstractCallCheck {
   private static final Set<String> RAND = new HashSet<>(Arrays.asList(
     "uniform", "uniform_real", "bytes", "normal"));
 
+  /**
+   * Every random function except seed/0,1,3 and seed0/0, which return no random value (same reasoning as rand:seed).
+   */
+  private static boolean isRandomValue(String function) {
+    return function != null && !function.startsWith("seed");
+  }
+
   @Override
   protected void visitCall(ErlangCall call) {
-    boolean weak = call.isModule("random") || (call.isModule("rand") && RAND.contains(call.function()));
+    boolean weak = (call.isModule("random") && isRandomValue(call.function()))
+      || (call.isModule("rand") && RAND.contains(call.function()));
     if (weak) {
       report(call.node(), "Make sure that using this pseudorandom number generator is safe here;"
         + " use crypto:strong_rand_bytes/1 for tokens, keys and nonces.");

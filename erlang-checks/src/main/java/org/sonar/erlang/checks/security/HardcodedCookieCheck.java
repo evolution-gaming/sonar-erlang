@@ -26,6 +26,7 @@ import org.sonar.check.Priority;
 import org.sonar.check.Rule;
 import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
+import org.sonar.erlang.parser.ErlangGrammarImpl;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
 /**
@@ -39,14 +40,41 @@ public class HardcodedCookieCheck extends AbstractCallCheck {
 
   @Override
   protected void visitCall(ErlangCall call) {
-    if (!call.isBif("set_cookie", 1, 2) && !call.is("auth", "set_cookie", 1, 2)) {
+    // erlang:set_cookie/1,2 is not auto-imported: an unqualified set_cookie(...) is a local function.
+    if (!call.is("erlang", "set_cookie", 1, 2) && !call.is("auth", "set_cookie", 1, 2)) {
       return;
     }
     AstNode cookie = call.lastArgument();
-    if (cookie != null && (ErlangAst.atomValue(cookie) != null || ErlangAst.isConstantString(cookie))) {
+    if (cookie != null && isHardcoded(cookie)) {
       report(call.node(), "Do not hard-code the distribution cookie; read it from a protected file"
         + " or the environment.");
     }
+  }
+
+  /**
+   * An atom, a string, or a string turned into an atom: list_to_atom("..."), binary_to_atom(&lt;&lt;"..."&gt;&gt;[, Enc]).
+   */
+  private static boolean isHardcoded(AstNode cookie) {
+    if (ErlangAst.atomValue(cookie) != null || ErlangAst.isConstantString(cookie)) {
+      return true;
+    }
+    AstNode callNode = wholeCall(cookie);
+    ErlangCall conversion = callNode == null ? null : ErlangCall.fromCall(callNode);
+    return conversion != null
+      && (conversion.isBif("list_to_atom", 1) || conversion.isBif("binary_to_atom", 1, 2))
+      && ErlangAst.isConstantString(conversion.argument(0));
+  }
+
+  /**
+   * The call expression that makes up the whole node, or null when the node is something else.
+   */
+  private static AstNode wholeCall(AstNode node) {
+    AstNode callNode = node.is(ErlangGrammarImpl.callExpression)
+      ? node : node.getFirstDescendant(ErlangGrammarImpl.callExpression);
+    if (callNode == null || callNode.getTokens().size() != node.getTokens().size()) {
+      return null;
+    }
+    return callNode;
   }
 
 }

@@ -98,7 +98,7 @@ public class SecurityChecksTest {
   @Test
   public void hardcoded_cookie() {
     assertIssues("hardcoded_cookie.erl", new HardcodedCookieCheck(),
-      "Do not hard-code the distribution cookie; read it from a protected file or the environment.", 5, 6, 7);
+      "Do not hard-code the distribution cookie; read it from a protected file or the environment.", 5, 6, 7, 9, 10);
   }
 
   @Test
@@ -124,7 +124,7 @@ public class SecurityChecksTest {
   @Test
   public void weak_tls_version() {
     assertIssues("weak_tls_version.erl", new WeakTlsVersionCheck(),
-      "Only allow 'tlsv1.2' and 'tlsv1.3' (and 'dtlsv1.2'): older protocol versions are deprecated.", 5, 7);
+      "Only allow 'tlsv1.2' and 'tlsv1.3' (and 'dtlsv1.2'): older protocol versions are deprecated.", 5, 7, 11);
   }
 
   @Test
@@ -138,7 +138,41 @@ public class SecurityChecksTest {
       .next().atLine(21).withMessage("Make sure this credential (pwd) is not a real secret;"
         + " load it from configuration or a secret store instead.")
       .next().atLine(22)
+      .next().atLine(25).withMessage("Make sure this credential (db_password) is not a real secret;"
+        + " load it from configuration or a secret store instead.")
+      .next().atLine(26)
+      .next().atLine(27)
+      .next().atLine(28).withMessage("Make sure this credential (Password) is not a real secret;"
+        + " load it from configuration or a secret store instead.")
+      .next().atLine(32).withMessage("Make sure this credential (password) is not a real secret;"
+        + " load it from configuration or a secret store instead.")
+      .next().atLine(33).withMessage("Make sure this credential (api_key) is not a real secret;"
+        + " load it from configuration or a secret store instead.")
       .noMore();
+  }
+
+  @Test
+  public void credential_keys_and_test_files() {
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isCredentialKey("password"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isCredentialKey("Password"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isCredentialKey("DB_PASSWORD"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isCredentialKey("root_pwd"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isCredentialKey("aws_secret_access_key"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("password_hash"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("pwd_policy"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("username"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isTestFileName("emqx_authn_SUITE.erl"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isTestFileName("emqx_authn_tests.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestFileName("emqx_authn.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestFileName("suite.erl"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("apps/emqx_bridge/test/emqx_bridge_v2_testlib.erl"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("C:\\src\\app\\test\\helpers.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("apps/emqx_auth/src/emqx_authn.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("apps/latest/src/a.erl"));
+    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("apps/emqx/test/props/prop_emqx_base62.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("/home/ci/test/ws/apps/emqx/src/emqx.erl"));
+    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory(
+      "erlang-checks/src/test/resources/checks/security/hardcoded_password.erl"));
   }
 
   @Test

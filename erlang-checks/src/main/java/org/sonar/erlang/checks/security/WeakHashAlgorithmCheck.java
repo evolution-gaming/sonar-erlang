@@ -40,7 +40,8 @@ import java.util.Set;
 @RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {327, 328}, owaspTop10 = {"A2"})
 public class WeakHashAlgorithmCheck extends AbstractCallCheck {
 
-  private static final Set<String> WEAK = new HashSet<>(Arrays.asList("md4", "md5", "sha", "ripemd160"));
+  /** RIPEMD-160 is not listed: no practical collision is known, and it is still required by Bitcoin-style formats. */
+  private static final Set<String> WEAK = new HashSet<>(Arrays.asList("md4", "md5", "sha"));
 
   @Override
   protected void visitCall(ErlangCall call) {

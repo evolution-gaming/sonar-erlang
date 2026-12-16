@@ -122,7 +122,7 @@ public final class ErlangAst {
   }
 
   private static boolean isStringToken(String value) {
-    return value.startsWith("\"") || (value.startsWith("~") && value.indexOf('"') > 0);
+    return value.startsWith("\"") || (value.startsWith("~") && value.contains("\""));
   }
 
   /**
@@ -168,6 +168,18 @@ public final class ErlangAst {
   public static boolean isListLiteral(AstNode node) {
     AstNode list = unwrap(node);
     return list != null && list.is(ErlangGrammarImpl.listLiteral);
+  }
+
+  /**
+   * The elements of a list literal, [a, b] or [a | T] (the tail included), or an empty list when the node is
+   * not a list literal. A list comprehension has no known elements and also gives an empty list.
+   */
+  public static List<AstNode> listElements(AstNode node) {
+    AstNode list = unwrap(node);
+    if (list != null && list.is(ErlangGrammarImpl.listLiteral) && !list.hasDirectChildren(ErlangGrammarImpl.listcomp)) {
+      return list.getChildren(ErlangGrammarImpl.expression);
+    }
+    return Collections.emptyList();
   }
 
   /**

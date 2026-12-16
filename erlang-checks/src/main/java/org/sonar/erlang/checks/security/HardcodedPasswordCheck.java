@@ -28,8 +28,10 @@ import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -46,18 +48,77 @@ public class HardcodedPasswordCheck extends AbstractKeyValueCheck {
     "password", "passwd", "pwd", "secret", "client_secret", "api_key", "apikey", "secret_key",
     "secret_access_key", "auth_token", "access_token"));
 
-  /** Masked or template values such as "******", "<password>", "${DB_PASSWORD}" or "{{secret}}". */
-  private static final Pattern PLACEHOLDER = Pattern.compile(
-    "\\*++|x++|X++|\\.{3,}+|<[^>]*+>|\\$\\{[^}]*+\\}|\\{\\{[^}]*+\\}\\}|%[A-Za-z0-9_]++%");
+  /** Masked values such as "******", "xxxx" or "...". */
+  private static final Pattern MASK = Pattern.compile("\\*++|x++|X++|\\.{3,}+");
+
+  /** Template values such as "<password>", "${DB_PASSWORD}", "{{secret}}" or "%DB_PASSWORD%". */
+  private static final Pattern TEMPLATE = Pattern.compile("<[^>]*+>|\\$\\{[^}]*+}|\\{\\{[^}]*+}}|%\\w++%");
+
+  /** Keys may also be strings or binaries: {"password", ...}, #{<<"api_key">> => ...}. */
+  @Override
+  protected String keyOf(AstNode keyNode) {
+    return ErlangAst.isConstantString(keyNode) ? ErlangAst.stringContent(keyNode) : ErlangAst.atomValue(keyNode);
+  }
 
   @Override
   protected void visitPair(AstNode pair, String key, AstNode value) {
-    if (KEYS.contains(key) && ErlangAst.isNonEmptyConstantString(value)
-      && !PLACEHOLDER.matcher(ErlangAst.stringContent(value)).matches()
-      && !isTestOrExampleFunction(ErlangAst.enclosingFunctionName(pair))) {
+    if (!isCredentialKey(key) || !ErlangAst.isNonEmptyConstantString(value)) {
+      return;
+    }
+    String content = ErlangAst.stringContent(value);
+    // {"SSL_PWD", <<"ssl_pwd">>} maps a field name to another name; the value is not a secret.
+    if (!MASK.matcher(content).matches() && !TEMPLATE.matcher(content).matches() && !content.equalsIgnoreCase(key)
+      && !isTestOrExampleFunction(ErlangAst.enclosingFunctionName(pair))
+      && !isTestFile()) {
       report(pair, "Make sure this credential (" + key + ") is not a real secret; load it from configuration"
         + " or a secret store instead.");
     }
+  }
+
+  /**
+   * A known credential key, in any case, alone or as the last '_'-separated part: password, 'Password',
+   * db_password, aws_secret_access_key. password_hash or pwd_policy are not credentials.
+   */
+  static boolean isCredentialKey(String key) {
+    String lower = key.toLowerCase(Locale.ROOT);
+    if (KEYS.contains(lower)) {
+      return true;
+    }
+    for (String candidate : KEYS) {
+      if (lower.endsWith("_" + candidate)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Common Test suites (*_SUITE.erl), EUnit modules (*_tests.erl) and every module under a test/ directory
+   * (rebar3 layout: *_testlib.erl, *_test_helpers.erl) carry dummy credentials on purpose.
+   */
+  private boolean isTestFile() {
+    File file = getContext().getFile();
+    return file != null && (isTestFileName(file.getName()) || isInTestDirectory(file.getPath()));
+  }
+
+  static boolean isTestFileName(String name) {
+    return name.endsWith("_SUITE.erl") || name.endsWith("_tests.erl");
+  }
+
+  /**
+   * Only the two directories nearest to the file count (test/foo_testlib.erl, test/props/prop_foo.erl), so a
+   * checkout under some ancestor directory named "test" (or Maven's src/test/resources) does not exempt the
+   * whole project.
+   */
+  static boolean isInTestDirectory(String path) {
+    String[] parts = path.replace('\\', '/').split("/");
+    int fileIndex = parts.length - 1;
+    for (int i = Math.max(0, fileIndex - 2); i < fileIndex; i++) {
+      if ("test".equals(parts[i])) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Whole '_'-separated words that mark documentation helpers. */

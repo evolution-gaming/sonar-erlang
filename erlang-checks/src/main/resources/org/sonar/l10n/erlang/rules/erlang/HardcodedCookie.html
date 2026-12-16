@@ -1,7 +1,8 @@
 <p>The distribution cookie is the only secret that protects an Erlang cluster: any node that knows it can connect and run
 arbitrary code on every other node (for example with <code>rpc:call/4</code>). Hard-coding the cookie in source code with
-<code>erlang:set_cookie/1,2</code> or <code>auth:set_cookie/1,2</code> exposes it to everyone who can read the code, its history
-or the compiled beam files.</p>
+<code>erlang:set_cookie/1,2</code> or <code>auth:set_cookie/1,2</code>, as an atom or as a constant string turned into an atom
+(<code>list_to_atom("...")</code>, <code>binary_to_atom(&lt;&lt;"..."&gt;&gt;)</code>), exposes it to everyone who can read the
+code, its history or the compiled beam files.</p>
 <h2>Noncompliant Code Example</h2>
 <pre>
 start() ->

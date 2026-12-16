@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * Base class for checks on option pairs: {Key, Value} tuples (proplists) and Key => Value / Key := Value
- * map associations, where Key is an atom.
+ * map associations, where Key is an atom (subclasses may accept other keys, see {@link #keyOf(AstNode)}).
  */
 public abstract class AbstractKeyValueCheck extends SquidCheck<LexerlessGrammar> {
 
@@ -44,10 +44,18 @@ public abstract class AbstractKeyValueCheck extends SquidCheck<LexerlessGrammar>
     if (elements.size() != 2) {
       return;
     }
-    String key = ErlangAst.atomValue(elements.get(0));
+    String key = keyOf(elements.get(0));
     if (key != null && !inPattern(node)) {
       visitPair(node, key, elements.get(1));
     }
+  }
+
+  /**
+   * The key of a pair, or null when the pair must be skipped. Only atom keys by default: option lists of
+   * ssl, ssh and friends always use atoms.
+   */
+  protected String keyOf(AstNode keyNode) {
+    return ErlangAst.atomValue(keyNode);
   }
 
   /**

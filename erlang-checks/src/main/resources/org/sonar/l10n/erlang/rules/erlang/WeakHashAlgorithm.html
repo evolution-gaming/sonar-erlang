@@ -1,8 +1,7 @@
-<p>MD4, MD5, SHA-1 and RIPEMD-160 are no longer considered secure: practical collision attacks exist for all of them except
-RIPEMD-160, which has a too short output for modern use. Using them for signatures, integrity checks, password storage or tokens
-is security-sensitive. This rule reports <code>erlang:md5/1</code>, <code>erlang:md5_init/0</code> and
-<code>crypto:hash/2</code>, <code>crypto:hash_init/1</code> with <code>md4</code>, <code>md5</code>, <code>sha</code> or
-<code>ripemd160</code>.</p>
+<p>MD4, MD5 and SHA-1 are no longer considered secure: practical collision attacks exist for all of them. Using them for
+signatures, integrity checks, password storage or tokens is security-sensitive. This rule reports <code>erlang:md5/1</code>,
+<code>erlang:md5_init/0</code> and <code>crypto:hash/2</code>, <code>crypto:hash_init/1</code> with <code>md4</code>,
+<code>md5</code> or <code>sha</code>.</p>
 <h2>Ask Yourself Whether</h2>
 <ul>
   <li>the hash protects integrity or authenticity, or is used to store passwords;</li>

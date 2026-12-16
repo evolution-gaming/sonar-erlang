@@ -43,10 +43,21 @@ public class WeakTlsVersionCheck extends AbstractKeyValueCheck {
 
   private static final Set<String> WEAK = new HashSet<>(Arrays.asList("sslv3", "tlsv1", "tlsv1.1", "dtlsv1"));
 
+  /**
+   * Only atoms written as elements of the list literal count: Supported -- [tlsv1] or
+   * [V || V &lt;- Supported, V =/= tlsv1] remove weak versions instead of enabling them.
+   */
   @Override
   protected void visitPair(AstNode pair, String key, AstNode value) {
-    if ("versions".equals(key) && ErlangAst.containsAtom(value, WEAK)) {
-      report(pair, "Only allow 'tlsv1.2' and 'tlsv1.3' (and 'dtlsv1.2'): older protocol versions are deprecated.");
+    if (!"versions".equals(key)) {
+      return;
+    }
+    for (AstNode element : ErlangAst.listElements(value)) {
+      String version = ErlangAst.atomValue(element);
+      if (version != null && WEAK.contains(version)) {
+        report(pair, "Only allow 'tlsv1.2' and 'tlsv1.3' (and 'dtlsv1.2'): older protocol versions are deprecated.");
+        return;
+      }
     }
   }
 
