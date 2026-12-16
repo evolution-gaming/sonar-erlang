@@ -26,6 +26,8 @@ import org.sonar.erlang.parser.ErlangGrammarImpl;
 import org.sonar.squidbridge.checks.SquidCheck;
 import org.sonar.sslr.parser.LexerlessGrammar;
 
+import javax.annotation.Nullable;
+
 public class BranchesOfRecursion extends SquidCheck<LexerlessGrammar> {
 
   private String actualArity;
@@ -38,7 +40,7 @@ public class BranchesOfRecursion extends SquidCheck<LexerlessGrammar> {
   }
 
   @Override
-  public void visitFile(AstNode astNode) {
+  public void visitFile(@Nullable AstNode astNode) {
     if (astNode == null) {
       // file wasn't parsed
       return;

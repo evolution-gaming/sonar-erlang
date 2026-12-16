@@ -64,17 +64,18 @@ public class FixedOtpInputStream extends OtpInputStream {
 
     final int size = read4BE();
     final byte[] buf = new byte[size];
-    final java.util.zip.InflaterInputStream is =
-      new java.util.zip.InflaterInputStream(this, new Inflater(), size);
-    try {
+    // InflaterInputStream.close() does not end an Inflater passed in by the caller, so end it here.
+    final Inflater inflater = new Inflater();
+    try (java.util.zip.InflaterInputStream is = new java.util.zip.InflaterInputStream(this, inflater, size)) {
       final int dsize = is.read(buf, 0, size);
       if (dsize != size) {
         throw new OtpErlangDecodeException("Decompression gave "
           + dsize + " bytes, not " + size);
       }
-      is.close();
     } catch (final IOException e) {
       throw new OtpErlangDecodeException("Cannot read from input stream");
+    } finally {
+      inflater.end();
     }
 
     final OtpInputStream ois = new OtpInputStream(buf, flags);

@@ -29,6 +29,8 @@ import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 import org.sonar.squidbridge.checks.SquidCheck;
 import org.sonar.sslr.parser.LexerlessGrammar;
 
+import javax.annotation.Nullable;
+
 @Rule(key = "IsTailRecursive", priority = Priority.MAJOR, tags = "bug")
 @BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MAJOR)
 @SqaleConstantRemediation("1h")
@@ -44,7 +46,7 @@ public class IsTailRecursiveCheck extends SquidCheck<LexerlessGrammar> {
   }
 
   @Override
-  public void visitFile(AstNode astNode) {
+  public void visitFile(@Nullable AstNode astNode) {
     if (astNode == null) {
       // file wasn't parsed
       return;
@@ -100,7 +102,7 @@ public class IsTailRecursiveCheck extends SquidCheck<LexerlessGrammar> {
     }
   }
 
-  private boolean checkIsLastStatement(AstNode node) {
+  private boolean checkIsLastStatement(@Nullable AstNode node) {
     if (node == null) {
       return true;
     }

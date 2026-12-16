@@ -30,6 +30,8 @@ import org.sonar.sslr.parser.LexerlessGrammar;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 public class PublicDocumentedApiCounter extends SquidAstVisitor<LexerlessGrammar> {
 
   private double numOfPublicAPIs;
@@ -82,7 +84,7 @@ public class PublicDocumentedApiCounter extends SquidAstVisitor<LexerlessGrammar
   }
 
   @Override
-  public void visitFile(AstNode astNode) {
+  public void visitFile(@Nullable AstNode astNode) {
     if (astNode == null) {
       // file wasn't parsed
       return;
@@ -91,7 +93,7 @@ public class PublicDocumentedApiCounter extends SquidAstVisitor<LexerlessGrammar
   }
 
   @Override
-  public void leaveFile(AstNode astNode) {
+  public void leaveFile(@Nullable AstNode astNode) {
     if (astNode == null) {
       // file wasn't parsed
       return;
