@@ -8,7 +8,57 @@ SonarQube server Erlang language plugin.
 
 ## Description / Features
 
-The plugin enables analysis of Erlang within SonarQube.
+The plugin enables analysis of Erlang within SonarQube:
+
+- Parses Erlang/OTP 25–29 syntax, including `maybe` expressions and multiline (triple-quoted) strings
+- Code smell, complexity and formatting rules
+- Security rules with CWE and OWASP Top 10 metadata, reported as vulnerabilities or security hotspots
+- Imports EUnit, Common Test coverage, Dialyzer, Xref and Elvis reports
+
+Changes between versions are listed in [CHANGELOG.md](CHANGELOG.md).
+
+### Default quality profile
+
+The built-in `Sonar way` profile contains 116 rules. It focuses on findings that are worth reviewing:
+
+- All security rules, plus the pitfall and obsolete-syntax rules below
+- `ParsingError` and a few low-noise formatting rules
+- Noisy formatting rules such as `IndentionSize`, and `IsTailRecursive` and `MethodHasSpecs`, are **not**
+  in the default profile. Activate them in your own quality profile if you need them, or use a formatter
+  such as erlfmt or Elvis for formatting.
+
+### Security rules
+
+| Rule key | Type | Detects | CWE |
+|---|---|---|---|
+| `AtomExhaustion` | Hotspot | `list_to_atom/1`, `binary_to_atom/1,2` on dynamic data (atom table exhaustion) | 400, 770 |
+| `DynamicCodeExecution` | Hotspot | Runtime code evaluation or loading (`erl_eval`, `file:eval`, `code:load_binary`, ...) | 94, 95 |
+| `HardcodedCookie` | Vulnerability | Distribution cookie hard-coded in source | 798, 321 |
+| `HardcodedPassword` | Hotspot | Passwords, tokens and API keys written in source | 798, 259 |
+| `InsecureRandom` | Hotspot | `random` and non-cryptographic `rand` functions | 330, 338 |
+| `MissingFormatStatus` | Hotspot | `gen_server` / `gen_statem` holding secrets without `format_status/1` | 532 |
+| `OsCommandExecution` | Hotspot | `os:cmd/1,2` and `open_port({spawn, ...})` with dynamic commands | 78, 88 |
+| `PathTraversal` | Hotspot | `file` functions called with paths built from external data | 22 |
+| `PublicNamedEtsTable` | Hotspot | ETS tables that are both `public` and `named_table` | 284, 362 |
+| `RegexInjection` | Hotspot | `re` patterns built from external data (injection, ReDoS) | 1333, 625 |
+| `SshDaemon` | Hotspot | `ssh:daemon/1,2,3` exposing a network service | 284, 306 |
+| `TimingUnsafeCompare` | Hotspot | Secrets (HMAC, signatures, hashes) compared with `=:=` / `==` | 208 |
+| `TlsVerifyNone` | Vulnerability | `{verify, verify_none}` disabling certificate validation | 295 |
+| `UnsafeBinaryToTerm` | Hotspot | `binary_to_term/1` on untrusted data | 502, 400 |
+| `WeakCipherAlgorithm` | Vulnerability | DES, 3DES, Blowfish, RC2, RC4 and ECB mode | 327 |
+| `WeakHashAlgorithm` | Hotspot | MD4, MD5 and SHA-1 | 327, 328 |
+| `WeakTlsVersion` | Vulnerability | SSL 3.0, TLS 1.0/1.1 and DTLS 1.0 | 326, 327 |
+| `XmerlXxe` | Hotspot | `xmerl_scan` with entity expansion or external DTDs (XXE) | 611, 776 |
+
+### Pitfall and obsolete-syntax rules
+
+| Rule key | Detects |
+|---|---|
+| `InfiniteTimeoutCall` | `gen_server:call/3`, `gen_statem:call/3`, `gen_event:call/4` with timeout `infinity` |
+| `ReceiveWithoutAfter` | `receive` expressions without an `after` clause |
+| `ObsoleteMaybeFeature` | `-feature(maybe_expr, enable).`, which is no longer needed since OTP 27 |
+
+Each rule's full description, with code examples, is shown on its rule page in SonarQube.
 
 ## Usage
 
@@ -21,7 +71,8 @@ A sample project is available on GitHub: https://github.com/SonarSource/sonar-sc
 
 Maven and Ant can also be used to launch analysis on Erlang projects.
 
-The plugin has been tested to work with SonarQube Community Version `26.2`.
+The plugin has been tested with SonarQube Community Build `26.9` (26.9.0.129388), by scanning an
+EMQX-based code base (1,028 Erlang files, about 230,000 lines of code) with no parse errors.
 
 ### Configuration
 
@@ -57,7 +108,7 @@ Check out how to configure Common Test for coverage in the [sample Makefile](son
 
 ## Development
 
-The project uses `Maven 3` and `JDK 11` and above.
+The project uses `Maven 3` and `JDK 11` and above. It has been built and tested with JDK 25 and Maven 3.9.
 
 ### Build
 
@@ -76,6 +127,15 @@ Run all unit tests with
 ```shell script
 mvn test
 ```
+
+To run the tests together with the packaging and license header checks, use `clean`:
+
+```shell script
+mvn clean verify
+```
+
+Without `clean`, the jarjar step in `sslr-erlang-toolkit` can skip repackaging when it finds the output of an
+earlier build, and the jar size check then fails.
 
 ### Integration testing
 
