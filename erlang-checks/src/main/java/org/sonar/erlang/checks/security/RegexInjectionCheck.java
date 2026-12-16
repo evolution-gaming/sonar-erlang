@@ -26,7 +26,12 @@ import org.sonar.check.Priority;
 import org.sonar.check.Rule;
 import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
+import org.sonar.erlang.parser.ErlangGrammarImpl;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * A regular expression built from data can be changed by whoever controls the data, and a pattern such as
@@ -40,6 +45,19 @@ public class RegexInjectionCheck extends AbstractCallCheck {
 
   private static final String MESSAGE = "Make sure this regular expression cannot be controlled by a user;"
     + " use a constant pattern or escape the input.";
+
+  /** Calls that only turn their arguments into a string or binary; the pattern is still built in place. */
+  private static final Set<String> CONVERSIONS = new HashSet<>(Arrays.asList(
+    "erlang:iolist_to_binary", "erlang:list_to_binary", "erlang:binary_to_list", "erlang:iolist_to_iovec",
+    "unicode:characters_to_binary", "unicode:characters_to_list",
+    "lists:flatten", "lists:append", "lists:concat"));
+
+  /**
+   * Two-argument calls that join their arguments: string:concat("^", Name), lists:append(Name, "$"),
+   * lists:join("|", Names).
+   */
+  private static final Set<String> JOINS = new HashSet<>(Arrays.asList(
+    "lists:append", "lists:join", "string:concat", "string:join"));
 
   @Override
   protected void visitCall(ErlangCall call) {
@@ -63,9 +81,77 @@ public class RegexInjectionCheck extends AbstractCallCheck {
       && isBuiltFromData(call.argument(1));
   }
 
-  /** A pattern assembled in place from a variable: "^" ++ Name, &lt;&lt;Prefix/binary, ".*"&gt;&gt;, f(Name). */
+  /**
+   * A pattern assembled in place from a variable: "^" ++ Name, &lt;&lt;Prefix/binary, ".*"&gt;&gt;, ["^", Name] or a
+   * joining call such as string:concat("^", Name), also when a conversion call such as iolist_to_binary/1 wraps it.
+   * A single-element wrap ([Name], &lt;&lt;Name/binary&gt;&gt;) is not a concatenation. Other calls are not
+   * followed: a pattern read from a map, a record, a tuple, a list or persistent_term (maps:get(re, Cfg),
+   * lists:nth(I, [MP1, MP2]), State#state.mp) usually holds a compiled pattern and is not reported.
+   */
   static boolean isBuiltFromData(AstNode pattern) {
-    return pattern != null && pattern.getTokens().size() > 1 && ErlangAst.containsVariable(pattern);
+    if (pattern == null) {
+      return false;
+    }
+    if (pattern.is(ErlangGrammarImpl.callExpression)) {
+      return isBuiltByCall(pattern);
+    }
+    if (isComprehension(pattern)) {
+      // A comprehension maps a list, so it is not followed into its body or qualifiers.
+      return false;
+    }
+    if (isConcatenation(pattern) && ErlangAst.containsVariable(pattern)) {
+      return true;
+    }
+    for (AstNode child : pattern.getChildren()) {
+      if (isBuiltFromData(child)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * A conversion call only turns its arguments into a string or binary, so it is followed into them. A
+   * two-argument join such as string:join(Parts, "|") builds the pattern from both arguments, so any variable in
+   * them counts. Other calls are not followed.
+   */
+  private static boolean isBuiltByCall(AstNode callExpression) {
+    ErlangCall call = ErlangCall.fromCall(callExpression);
+    if (call == null) {
+      return false;
+    }
+    // An unqualified call such as iolist_to_binary(...) is taken as the auto-imported erlang BIF.
+    boolean autoImported = !callExpression.hasDirectChildren(ErlangGrammarImpl.colon);
+    String module = autoImported ? "erlang" : call.module();
+    if (module == null) {
+      return false;
+    }
+    String name = module + ":" + call.function();
+    AstNode arguments = callExpression.getFirstChild(ErlangGrammarImpl.arguments);
+    if (call.arity() == 2 && JOINS.contains(name)) {
+      return ErlangAst.containsVariable(arguments);
+    }
+    return CONVERSIONS.contains(name) && isBuiltFromData(arguments);
+  }
+
+  /** A list or binary comprehension: [C || C &lt;- Name] or &lt;&lt; &lt;&lt;C&gt;&gt; || &lt;&lt;C&gt;&gt; &lt;= Bin &gt;&gt;. */
+  private static boolean isComprehension(AstNode node) {
+    return (node.is(ErlangGrammarImpl.listLiteral) || node.is(ErlangGrammarImpl.binaryLiteral))
+      && node.hasDirectChildren(ErlangGrammarImpl.listcomp);
+  }
+
+  /**
+   * "^" ++ Name, or a binary or list literal with two elements or more (a tail counts as one). A literal with a
+   * single element only wraps it, so it does not build a pattern by itself. Comprehensions are handled before.
+   */
+  private static boolean isConcatenation(AstNode node) {
+    if (node.is(ErlangGrammarImpl.binaryLiteral)) {
+      return node.getChildren(ErlangGrammarImpl.binaryElement).size() > 1;
+    }
+    if (node.is(ErlangGrammarImpl.listLiteral)) {
+      return node.getChildren(ErlangGrammarImpl.expression).size() > 1;
+    }
+    return node.is(ErlangGrammarImpl.listOperationExpression) && node.hasDirectChildren(ErlangGrammarImpl.plusplus);
   }
 
 }

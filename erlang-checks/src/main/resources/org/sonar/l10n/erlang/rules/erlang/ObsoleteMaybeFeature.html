@@ -26,6 +26,8 @@ withdraw(Id, Amount) ->
     end.
 </pre>
 <h2>Exceptions</h2>
-<p>The attribute is still required when the code must also compile on Erlang/OTP 25 or 26. It is not reported inside
-conditional compilation blocks such as <code>-if(?OTP_RELEASE &lt; 27).</code>, which is the usual way to support several
-releases.</p>
+<p>The attribute is still required when the code must also compile on Erlang/OTP 25 or 26. It is not reported inside a
+conditional compilation block whose <code>-if</code>, <code>-ifdef</code>, <code>-ifndef</code> or <code>-elif</code> condition
+names the <code>OTP_RELEASE</code> macro, such as <code>-if(?OTP_RELEASE &lt; 27).</code>, including its <code>-else</code>
+branch and blocks nested in it at any depth. This is the usual way to support several releases. Other conditions, such as
+<code>-ifdef(LEGACY).</code>, do not exempt the attribute.</p>

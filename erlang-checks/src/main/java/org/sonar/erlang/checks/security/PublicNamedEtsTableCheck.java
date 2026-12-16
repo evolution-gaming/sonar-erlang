@@ -36,7 +36,7 @@ import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
  */
 @Rule(key = "PublicNamedEtsTable", priority = Priority.MINOR)
 @SqaleConstantRemediation("15min")
-@RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {284, 667}, owaspTop10 = {"A1"})
+@RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {284, 362}, owaspTop10 = {"A1"})
 public class PublicNamedEtsTableCheck extends AbstractCallCheck {
 
   private static final Set<String> ACCESS_OPTIONS = new HashSet<>(Arrays.asList("public", "protected", "private"));
@@ -48,16 +48,21 @@ public class PublicNamedEtsTableCheck extends AbstractCallCheck {
     }
     boolean isPublic = false;
     boolean isNamed = false;
+    boolean overridable = false;
     // only a literal option list is checked: a variable may hold anything. ets:new/2 applies the last access
-    // option, so a later protected or private overrides an earlier public.
+    // option, so a later protected or private overrides an earlier public, and so may an element that is not
+    // known (a variable, a macro, the tail after |) when it comes after the access option.
     for (AstNode option : ErlangAst.listElements(call.argument(1))) {
       String atom = ErlangAst.atomValue(option);
       if (ACCESS_OPTIONS.contains(atom)) {
         isPublic = "public".equals(atom);
+        overridable = false;
+      } else if (atom == null && ErlangAst.tupleElements(option).isEmpty()) {
+        overridable = true;
       }
       isNamed |= "named_table".equals(atom);
     }
-    if (isPublic && isNamed) {
+    if (isPublic && isNamed && !overridable) {
       report(call.node(), "Make sure every process of the node may write to this table; use protected and"
         + " write through the owner process otherwise.");
     }

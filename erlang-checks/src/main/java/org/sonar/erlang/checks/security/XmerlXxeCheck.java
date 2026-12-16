@@ -31,8 +31,9 @@ import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 import java.util.List;
 
 /**
- * xmerl_scan resolves entities unless told otherwise on older releases, which allows XML external entity
- * (XXE) attacks and entity expansion (billion laughs) on untrusted documents.
+ * Before OTP 27 xmerl_scan expands the entities a document declares unless told otherwise, which allows XML
+ * external entity (XXE) attacks and entity expansion (billion laughs) on untrusted documents.
+ * {fetch_external_DTD, true} makes it fetch external DTDs on every release.
  */
 @Rule(key = "XmerlXxe", priority = Priority.CRITICAL)
 @BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.CRITICAL)
@@ -40,42 +41,63 @@ import java.util.List;
 @RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {611, 776}, owaspTop10 = {"A5"})
 public class XmerlXxeCheck extends AbstractCallCheck {
 
-  private static final String MESSAGE = "Make sure this XML parser cannot resolve external entities:"
-    + " pass {allow_entities, false} and a restrictive fetch_fun.";
+  private static final String MESSAGE = "Make sure this XML parser rejects entity declarations: pass"
+    + " {allow_entities, false} and do not fetch external DTDs.";
 
   @Override
   protected void visitCall(ErlangCall call) {
     if (!call.is("xmerl_scan", "string") && !call.is("xmerl_scan", "file")) {
       return;
     }
-    // without options the defaults resolve entities; with options, only a literal list is judged
+    // without options the defaults apply, and they expand entities before OTP 27; with options, only a
+    // literal list is judged
     if (call.arity() == 1 || (call.arity() == 2 && isUnsafe(call.argument(1)))) {
       report(call.node(), MESSAGE);
     }
   }
 
   /**
-   * True for a literal option list with {allow_entities, true}, or without allow_entities and fetch_fun.
-   * Options in a variable are not known and are not reported.
+   * True for a literal option list whose last allow_entities is not false, or whose last fetch_external_DTD is
+   * true: as in xmerl_scan, the last value of an option wins. A fetch_fun does not stop entity expansion, so
+   * it does not make the list safe. A list with an element that is not a tuple with an atom key (a variable,
+   * a macro, a call, the tail after |), or with an allow_entities value that is not an atom, is not known and
+   * is not reported, nor are options in a variable. A last fetch_external_DTD that is not an atom is not known
+   * either and only counts as not fetching.
    */
   private static boolean isUnsafe(AstNode options) {
     if (options == null || !ErlangAst.isListLiteral(options)) {
       return false;
     }
-    boolean restricted = false;
+    String allowEntities = null;
+    String fetchExternalDtd = "false";
     for (AstNode option : ErlangAst.listElements(options)) {
-      List<AstNode> pair = ErlangAst.tupleElements(option);
-      String key = pair.size() == 2 ? ErlangAst.atomValue(pair.get(0)) : null;
+      List<AstNode> tuple = ErlangAst.tupleElements(option);
+      String key = optionKey(tuple);
+      if (key == null) {
+        return false;
+      }
+      String value = optionValue(tuple);
       if ("allow_entities".equals(key)) {
-        if ("true".equals(ErlangAst.atomValue(pair.get(1)))) {
-          return true;
+        if (value == null) {
+          return false;
         }
-        restricted = true;
-      } else if ("fetch_fun".equals(key)) {
-        restricted = true;
+        allowEntities = value;
+      } else if ("fetch_external_DTD".equals(key)) {
+        fetchExternalDtd = value;
       }
     }
-    return !restricted;
+    // a fetch_external_DTD value that is not an atom is not known, so only a literal true counts
+    return !"false".equals(allowEntities) || "true".equals(fetchExternalDtd);
+  }
+
+  /** The atom key of an option tuple, or null when the option is not a tuple with an atom first element. */
+  private static String optionKey(List<AstNode> tuple) {
+    return tuple.isEmpty() ? null : ErlangAst.atomValue(tuple.get(0));
+  }
+
+  /** The atom value of a 2-tuple option, or null when the option has another size or a non-atom value. */
+  private static String optionValue(List<AstNode> tuple) {
+    return tuple.size() == 2 ? ErlangAst.atomValue(tuple.get(1)) : null;
   }
 
 }

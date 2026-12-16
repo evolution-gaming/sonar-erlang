@@ -17,6 +17,19 @@
 -endif.
 -endif.
 -endif.
+-ifdef(MY_OTP_RELEASE_X).
+-feature(maybe_expr, enable).
+-endif.
+-if(?LEGACY_LEVEL > 1).
+-elif(?OTP_RELEASE < 27).
+-feature(maybe_expr, enable).
+-endif.
+-if(?OTP_RELEASE >= 27).
+-else.
+-feature(maybe_expr, enable).
+-endif.
+-feature(maybe_expr, % still needed?
+         enable).
 -export([f/1]).
 
 f(X) -> X.

@@ -1,6 +1,7 @@
 <p>The <code>re</code> module compiles its pattern with PCRE. When a pattern is built from a request parameter, a message or a
 database value, an attacker can change what the expression matches, or send a pattern with nested quantifiers such as
-<code>(a+)+$</code> that makes matching take exponential time (ReDoS) and blocks the scheduler that runs the process.</p>
+<code>(a+)+$</code> that makes matching take exponential time (ReDoS). The matching process then stays busy and burns CPU, and
+callers waiting for its answer time out or hang.</p>
 <h2>Ask Yourself Whether</h2>
 <ul>
   <li>a part of the pattern comes from a client, a message, a file or another node you do not fully trust;</li>
@@ -12,21 +13,35 @@ database value, an attacker can change what the expression matches, or send a pa
 <ul>
   <li>Do not build patterns from untrusted data. To search for a literal text, use <code>binary:match/2</code> or
   <code>string:find/2</code>.</li>
-  <li>If the pattern must contain untrusted text, quote it between <code>\Q</code> and <code>\E</code> after removing any
-  <code>\E</code> it contains.</li>
+  <li>If the pattern must contain untrusted text, escape every regular expression metacharacter in it, or quote it between
+  <code>\Q</code> and <code>\E</code> after replacing each <code>\E</code> it contains with <code>\E\\E\Q</code>.</li>
   <li>Pass <code>{match_limit, N}</code> and <code>{match_limit_recursion, N}</code> to <code>re:run/3</code> to bound the
   matching time.</li>
 </ul>
 <h2>Sensitive Code Example</h2>
 <pre>
 filter(Prefix, Lines) ->
-    [L || L <- Lines, re:run(L, "^" ++ Prefix) =/= nomatch].
+    [L || L &lt;- Lines, re:run(L, "^" ++ Prefix) =/= nomatch].
 </pre>
 <h2>Compliant Solution</h2>
 <pre>
 filter(Prefix, Lines) ->
-    [L || L <- Lines, string:prefix(L, Prefix) =/= nomatch].
+    [L || L &lt;- Lines, string:prefix(L, Prefix) =/= nomatch].
 </pre>
+<h2>Exceptions</h2>
+<p><code>re:compile/1,2</code> is reported when any part of its pattern contains a variable, including a pattern read from a
+map or a record such as <code>maps:get(src, Cfg)</code>. <code>re:run</code>, <code>re:replace</code> and <code>re:split</code>
+are reported only when the pattern is built from data in place: with <code>++</code>, in a binary or list literal with two
+elements or more such as <code>&lt;&lt;Prefix/binary, ".*"&gt;&gt;</code> or <code>["^" | Name]</code>, or by a joining call
+such as <code>string:concat/2</code>, <code>string:join/2</code>, <code>lists:append/2</code> or <code>lists:join/2</code>
+with a variable argument.
+Such a pattern is also reported when a conversion call such as <code>iolist_to_binary/1</code>,
+<code>unicode:characters_to_binary/1</code> or <code>lists:flatten/1</code> wraps it, as in
+<code>iolist_to_binary(["^", Name])</code>. A pattern passed as a plain variable, wrapped alone (<code>[Pattern]</code>,
+<code>&lt;&lt;Pattern/binary&gt;&gt;</code>, <code>iolist_to_binary(Pattern)</code>), produced by a list or binary comprehension
+(whatever its generators are), or
+returned by any other function call, such as <code>maps:get/2</code> or <code>lists:nth/2</code>, is not reported, because it
+usually holds a pattern compiled or configured elsewhere; such calls must be reviewed by hand.</p>
 <h2>See</h2>
 <ul>
   <li><a href="https://owasp.org/Top10/A03_2021-Injection/">OWASP Top 10 2021 Category A3 - Injection</a></li>

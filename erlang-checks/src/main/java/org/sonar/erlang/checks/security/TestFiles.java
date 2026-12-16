@@ -45,8 +45,9 @@ public final class TestFiles {
 
   /**
    * Only the two directories nearest to the file count (test/foo_testlib.erl, test/props/prop_foo.erl), so a
-   * checkout under some ancestor directory named "test" (or Maven's src/test/resources) does not exempt the
-   * whole project.
+   * checkout under some ancestor directory named "test" does not exempt the whole project. A file directly
+   * under src/test/ or src/test/resources/ holds test code or fixtures and counts as a test file; one deeper
+   * down, such as src/test/resources/checks/security/x.erl, does not.
    */
   static boolean isInTestDirectory(String path) {
     String[] parts = path.replace('\\', '/').split("/");

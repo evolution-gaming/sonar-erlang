@@ -2,7 +2,10 @@
 arrives, for example because the sender crashed or the message pattern does not match. The process hangs silently, its
 mailbox can grow without bound, and callers that wait on it hang as well.</p>
 <p>An <code>after</code> clause with a finite timeout makes the failure visible and lets the process recover or crash so that
-its supervisor can restart it.</p>
+its supervisor can restart it. An <code>after infinity</code> clause waits forever as well and is reported too. Timeouts given
+by a variable or a macro are not reported, because their value cannot be known.</p>
+<p><code>receive after infinity -&gt; ok end</code>, with no message clause, is not reported: it waits for no message and
+suspends the process on purpose, like <code>timer:sleep(infinity)</code>.</p>
 <h2>Noncompliant Code Example</h2>
 <pre>
 wait_reply(Ref) ->
@@ -15,7 +18,7 @@ wait_reply(Ref) ->
 wait_reply(Ref) ->
     receive
         {Ref, Reply} -> {ok, Reply}
-    after 5_000 ->
+    after 5000 ->
         {error, timeout}
     end.
 </pre>

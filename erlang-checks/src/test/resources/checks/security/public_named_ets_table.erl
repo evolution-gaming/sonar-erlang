@@ -1,7 +1,7 @@
 -module(public_named_ets_table).
--export([f/2]).
+-export([f/3]).
 
-f(Opts, Rest) ->
+f(Opts, Rest, Extra) ->
     ets:new(cache, [set, public, named_table]),
     ets:new(cache2, [named_table, public, {read_concurrency, true}]),
     ets:new(cache3, [set, protected, named_table]),
@@ -12,5 +12,8 @@ f(Opts, Rest) ->
     ets:new(cache8, ['public', named_table]),
     ets:new(cache9, [named_table]),
     ets:new(cache10, [public, named_table | Rest]),
+    ets:new(cache11, [public, named_table, private]),
+    ets:new(cache12, [public, named_table, Extra]),
+    ets:new(cache13, [Extra, public, named_table]),
     New = fun ets:new/2,
-    New(cache11, Opts).
+    New(cache14, Opts).

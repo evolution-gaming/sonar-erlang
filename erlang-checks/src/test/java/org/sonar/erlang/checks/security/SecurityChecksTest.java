@@ -173,6 +173,8 @@ public class SecurityChecksTest {
     org.junit.Assert.assertFalse(TestFiles.isInTestDirectory("/home/ci/test/ws/apps/emqx/src/emqx.erl"));
     org.junit.Assert.assertFalse(TestFiles.isInTestDirectory(
       "erlang-checks/src/test/resources/checks/security/hardcoded_password.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isInTestDirectory("src/test/resources/foo.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isInTestDirectory("src/test/foo.erl"));
   }
 
   @Test
@@ -219,29 +221,51 @@ public class SecurityChecksTest {
 
   @Test
   public void regex_injection() {
+    // Reported for re:run/replace/split when the pattern is built in place: a concatenation, a literal with two
+    // elements or more, a joining call (lists:join included) with a variable in any argument, the separator too,
+    // or a conversion call that wraps one of these, written with or without the erlang module.
+    // Not reported: a lone variable, a lookup such as maps:get, a record field, element, persistent_term, lists:nth
+    // or proplists:get_value, a single-element wrap, a join of constants only, lists:append with one argument,
+    // or a list or binary comprehension, even one whose generator is a concatenation.
+    // re:compile is reported whenever its pattern contains a variable, a maps:get lookup included.
     assertIssues("regex_injection.erl", new RegexInjectionCheck(),
       "Make sure this regular expression cannot be controlled by a user; use a constant pattern or escape the input.",
-      5, 6, 7);
+      5, 6, 7, 17, 18, 19, 24, 25, 26, 27, 28, 29, 34, 35, 37, 38, 39, 43, 44, 45);
+    org.junit.Assert.assertFalse(RegexInjectionCheck.isBuiltFromData(null));
   }
 
   @Test
   public void xmerl_xxe() {
+    // Reported: no options, a last allow_entities other than false, fetch_external_DTD set to true, or only a
+    // fetch_fun. The last fetch_external_DTD wins, and one whose value is not an atom counts as not fetching.
+    // Not reported: a variable, a macro (an unsafe one included), a tail, or an element that is not a tuple with
+    // an atom key, such as a bare atom, since any of these may change the options.
     assertIssues("xmerl_xxe.erl", new XmerlXxeCheck(),
-      "Make sure this XML parser cannot resolve external entities: pass {allow_entities, false} and a restrictive"
-        + " fetch_fun.", 5, 6, 7, 8);
+      "Make sure this XML parser rejects entity declarations: pass {allow_entities, false} and do not fetch"
+        + " external DTDs.", 6, 7, 8, 9, 11, 13, 14, 18, 21, 25, 28);
   }
 
   @Test
   public void receive_without_after() {
-    assertIssues("receive_without_after.erl", new ReceiveWithoutAfterCheck(),
-      "Add an \"after\" clause so that this receive cannot wait forever.", 5, 8, 9);
+    String noAfter = "Add an \"after\" clause so that this receive cannot wait forever.";
+    String afterInfinity = "Replace \"after infinity\" with a finite timeout so that this receive cannot wait forever.";
+    // 9: the "after" belongs to the try; 15: no message clause, a deliberate sleep; 16: the inner receive;
+    // after 0, a variable or a macro is a timeout
+    verify("receive_without_after.erl", new ReceiveWithoutAfterCheck())
+      .next().atLine(6).withMessage(noAfter)
+      .next().atLine(9).withMessage(noAfter)
+      .next().atLine(10).withMessage(afterInfinity)
+      .next().atLine(14).withMessage(afterInfinity)
+      .next().atLine(16).withMessage(noAfter)
+      .noMore();
   }
 
   @Test
   public void public_named_ets_table() {
+    // the last access option wins; a variable or tail after it may override it, so it is not reported
     assertIssues("public_named_ets_table.erl", new PublicNamedEtsTableCheck(),
       "Make sure every process of the node may write to this table; use protected and write through the owner"
-        + " process otherwise.", 5, 6, 11, 12, 14);
+        + " process otherwise.", 5, 6, 11, 12, 17);
   }
 
   @Test

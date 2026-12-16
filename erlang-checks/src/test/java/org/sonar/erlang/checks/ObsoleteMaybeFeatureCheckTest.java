@@ -35,12 +35,23 @@ public class ObsoleteMaybeFeatureCheckTest {
   public void test() {
     SourceFile file = TestHelper.scanSingleFile(new File("src/test/resources/checks/obsolete_maybe_feature.erl"),
       new ObsoleteMaybeFeatureCheck());
-    // 2 plain, 8 quoted atom, 10 under -ifdef(LEGACY); 5 and 16 are guarded by OTP_RELEASE (16 in a nested block)
+    // 2 plain, 8 quoted atom, 10 under -ifdef(LEGACY), 21 under a macro that only contains the name, 31 with a
+    // comment inside; 5, 16 (nested), 25 (-elif) and 29 (-else of an OTP_RELEASE -if) are guarded by OTP_RELEASE
     CheckMessagesVerifier.verify(file.getCheckMessages())
       .next().atLine(2).withMessage(MESSAGE)
       .next().atLine(8).withMessage(MESSAGE)
       .next().atLine(10).withMessage(MESSAGE)
+      .next().atLine(21).withMessage(MESSAGE)
+      .next().atLine(31).withMessage(MESSAGE)
       .noMore();
+  }
+
+  @Test
+  public void otp_release_name() {
+    org.junit.Assert.assertTrue(ObsoleteMaybeFeatureCheck.isOtpReleaseName("OTP_RELEASE"));
+    org.junit.Assert.assertTrue(ObsoleteMaybeFeatureCheck.isOtpReleaseName("?OTP_RELEASE"));
+    org.junit.Assert.assertFalse(ObsoleteMaybeFeatureCheck.isOtpReleaseName("MY_OTP_RELEASE"));
+    org.junit.Assert.assertFalse(ObsoleteMaybeFeatureCheck.isOtpReleaseName("?OTP_RELEASE_X"));
   }
 
 }

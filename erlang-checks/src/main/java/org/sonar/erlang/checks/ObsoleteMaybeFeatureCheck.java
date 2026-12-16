@@ -65,8 +65,10 @@ public class ObsoleteMaybeFeatureCheck extends SquidCheck<LexerlessGrammar> {
   }
 
   /**
-   * Inside -if(?OTP_RELEASE &lt; 27). ... -endif., at any depth, the attribute is needed for the older releases.
-   * Other conditions, such as -ifdef(LEGACY)., say nothing about the release.
+   * Inside a conditional block whose -if, -ifdef, -ifndef or -elif names the OTP_RELEASE macro, at any depth
+   * (-if(?OTP_RELEASE &lt; 27). ... -endif.), the attribute is release-specific and is left alone, whatever the
+   * comparison. Other conditions, such as -ifdef(LEGACY)., or macros that only contain the name, such as
+   * ?MY_OTP_RELEASE, say nothing about the release.
    */
   private static boolean inOtpReleaseBlock(AstNode node) {
     for (AstNode block = node.getFirstAncestor(ErlangGrammarImpl.flowControlAttr); block != null;
@@ -82,12 +84,18 @@ public class ObsoleteMaybeFeatureCheck extends SquidCheck<LexerlessGrammar> {
     for (AstNode condition : block.getChildren(ErlangGrammarImpl.ifdefAttr, ErlangGrammarImpl.ifndefAttr,
       ErlangGrammarImpl.ifAttr, ErlangGrammarImpl.elifAttr)) {
       for (Token token : condition.getTokens()) {
-        if (token.getOriginalValue().contains("OTP_RELEASE")) {
+        if (isOtpReleaseName(token.getOriginalValue())) {
           return true;
         }
       }
     }
     return false;
+  }
+
+  /** OTP_RELEASE (as in -ifdef(OTP_RELEASE).) or ?OTP_RELEASE, whether or not the lexer splits off the "?". */
+  static boolean isOtpReleaseName(String value) {
+    String name = value.startsWith("?") ? value.substring(1).trim() : value;
+    return "OTP_RELEASE".equals(name);
   }
 
 }

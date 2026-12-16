@@ -1,19 +1,21 @@
-<p><code>xmerl_scan</code> resolves entities and external DTDs while it parses. When the XML comes from a client or another
-system, a document that declares entities can expand to gigabytes in memory ("billion laughs"), read local files, or make the
-node fetch URLs (XML External Entity, XXE). Recent OTP releases reportedly changed the <code>allow_entities</code> default to
-<code>false</code>, but external DTDs can still be fetched unless a restrictive <code>fetch_fun</code> is given, and code that
-also runs on older releases keeps the old behaviour.</p>
+<p><code>xmerl_scan</code> can expand entities and fetch external DTDs while it parses. When the XML comes from a client or
+another system, a document that declares entities can expand to gigabytes in memory ("billion laughs"), read local files, or
+make the node fetch URLs (XML External Entity, XXE).</p>
+<p>Before Erlang/OTP 27, <code>xmerl_scan</code> expands entities by default. Since Erlang/OTP 27 the
+<code>allow_entities</code> option defaults to <code>false</code>, but code that also runs on older releases keeps the old
+behaviour unless it passes <code>{allow_entities, false}</code> explicitly. External DTDs are not fetched by default; passing
+<code>{fetch_external_DTD, true}</code> turns that on again.</p>
 <h2>Ask Yourself Whether</h2>
 <ul>
   <li>the XML document comes from a client, a message, an uploaded file or another system you do not fully trust;</li>
-  <li>the code may run on an OTP release where entities are expanded by default;</li>
-  <li>external DTDs or entities can be fetched while parsing.</li>
+  <li>the code may run on an OTP release older than 27, where entities are expanded by default;</li>
+  <li>external DTDs can be fetched while parsing.</li>
 </ul>
 <p>There is a risk if you answered yes to any of those questions.</p>
 <h2>Recommended Secure Coding Practices</h2>
 <ul>
   <li>Pass <code>{allow_entities, false}</code> to <code>xmerl_scan:string/2</code> and <code>xmerl_scan:file/2</code>.</li>
-  <li>Pass a <code>fetch_fun</code> that refuses to fetch external resources.</li>
+  <li>Do not pass <code>{fetch_external_DTD, true}</code>: keep the default so that external DTDs are never fetched.</li>
   <li>Limit the size of documents before parsing them.</li>
 </ul>
 <h2>Sensitive Code Example</h2>
@@ -25,10 +27,15 @@ parse(Xml) ->
 <h2>Compliant Solution</h2>
 <pre>
 parse(Xml) ->
-    NoFetch = fun(_Uri, _State) -> {error, external_resources_disabled} end,
-    {Doc, _Rest} = xmerl_scan:string(Xml, [{allow_entities, false}, {fetch_fun, NoFetch}]),
+    {Doc, _Rest} = xmerl_scan:string(Xml, [{allow_entities, false}]),
     Doc.
 </pre>
+<h2>Exceptions</h2>
+<p>Only option lists written as a list literal are checked. The call is not reported when its options cannot be known: when they
+are passed in a variable or a macro, when the list has a <code>| Tail</code>, or when it contains an element that is not a tuple
+with an atom key, such as a variable, a macro, a call or a bare atom. An <code>allow_entities</code> value that is not an atom is
+not known either, so the call is not reported. A <code>fetch_external_DTD</code> value that is not an atom only counts as not
+fetching external DTDs. When an option is given more than once, the last one wins.</p>
 <h2>See</h2>
 <ul>
   <li><a href="https://owasp.org/Top10/A05_2021-Security_Misconfiguration/">OWASP Top 10 2021 Category A5 - Security

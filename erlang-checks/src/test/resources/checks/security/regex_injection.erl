@@ -1,11 +1,47 @@
 -module(regex_injection).
--export([f/2]).
-
-f(Line, Prefix) ->
+-export([f/3]).
+-record(state, {mp}).
+f(Line, Prefix, Cfg) ->
     re:run(Line, "^" ++ Prefix),
     re:compile(Prefix),
     re:replace(Line, <<Prefix/binary, ".*">>, <<>>),
     re:split(Line, Prefix),
     re:run(Line, "^[a-z]+$"),
     {ok, MP} = re:compile("^a+$", [unicode]),
-    re:run(Line, MP, [global]).
+    re:run(Line, MP, [global]),
+    re:run(Line, maps:get(re, Cfg)),
+    re:run(Line, Cfg#state.mp),
+    re:run(Line, element(2, Cfg)),
+    re:run(Line, persistent_term:get(k)),
+    re:run(Line, <<"^[0-9]+$">>),
+    re:run(Line, iolist_to_binary(["^", Prefix])),
+    re:split(Line, [Prefix, "$"]),
+    re:replace(Line, "^" ++ Prefix ++ "$", "", [global]),
+    re:run(Line, lists:nth(1, [MP, MP])),
+    re:run(Line, proplists:get_value(re, [{re, MP}])),
+    re:run(Line, iolist_to_binary(Prefix)),
+    re:run(Line, mymod:iolist_to_binary(["^", Prefix])),
+    re:run(Line, iolist_to_binary(lists:flatten(["^", Prefix]))),
+    re:run(Line, "^" ++ maps:get(k, Cfg)),
+    re:compile(Prefix, [unicode]),
+    re:run(Line, string:concat("^", Prefix)),
+    re:run(Line, lists:append(Prefix, "$")),
+    re:split(Line, string:join(Cfg, "|")),
+    re:run(Line, lists:append(Cfg)),
+    re:run(Line, <<Prefix/binary>>),
+    re:run(Line, [Prefix]),
+    re:run(Line, iolist_to_binary([Prefix])),
+    re:run(Line, [["^", Prefix]]),
+    re:run(Line, ["^" | Prefix]),
+    re:run(Line, [C || C <- Prefix]),
+    re:compile(maps:get(src, Cfg)),
+    re:run(Line, iolist_to_binary(lists:join("|", Prefix))),
+    re:split(Line, lists:join("|", Prefix)),
+    re:run(Line, iolist_to_binary(lists:join("|", ["a", "b"]))),
+    re:run(Line, string:concat("a", "b")),
+    re:run(Line, lists:append("^", "$")),
+    re:split(Line, string:join(["a", "b"], Cfg)),
+    re:run(Line, erlang:iolist_to_binary(["^", Prefix])),
+    re:run(Line, lists:concat(["^", Prefix])),
+    re:run(Line, [C || C <- "^" ++ Prefix]),
+    re:run(Line, << <<C>> || <<C>> <= <<"^", Prefix/binary>> >>).
