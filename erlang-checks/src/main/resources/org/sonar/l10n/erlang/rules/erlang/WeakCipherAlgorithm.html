@@ -1,0 +1,21 @@
+<p>DES, 3DES, Blowfish, RC2 and RC4 are weak or broken ciphers, and the ECB mode leaks patterns of the plaintext because identical
+blocks encrypt to identical ciphertext. Data encrypted with them should be considered unprotected. This rule reports the
+<code>crypto</code> cipher functions (<code>crypto_one_time/4,5</code>, <code>crypto_init/3,4</code>,
+<code>crypto_one_time_aead/6,7</code>, ...) when the cipher is one of these algorithms or ends with <code>_ecb</code>.</p>
+<h2>Noncompliant Code Example</h2>
+<pre>
+encrypt(Key, Data) ->
+    crypto:crypto_one_time(des_ede3_cbc, Key, iv(), Data, true).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+encrypt(Key, Data) ->
+    IV = crypto:strong_rand_bytes(12),
+    {Cipher, Tag} = crypto:crypto_one_time_aead(aes_256_gcm, Key, IV, Data, &lt;&lt;&gt;&gt;, true),
+    &lt;&lt;IV/binary, Tag/binary, Cipher/binary&gt;&gt;.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A02_2021-Cryptographic_Failures/">OWASP Top 10 2021 Category A2 - Cryptographic Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/327.html">CWE-327 - Use of a Broken or Risky Cryptographic Algorithm</a></li>
+</ul>

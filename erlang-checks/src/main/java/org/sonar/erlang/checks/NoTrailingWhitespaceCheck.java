@@ -29,7 +29,6 @@ import java.util.Scanner;
 
 import org.sonar.api.utils.log.Logger;
 import org.sonar.api.utils.log.Loggers;
-import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
@@ -37,7 +36,6 @@ import org.sonar.squidbridge.checks.SquidCheck;
 import org.sonar.sslr.parser.LexerlessGrammar;
 
 @Rule(key = "NoTrailingWhiteSpace", priority = Priority.MAJOR)
-@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MAJOR)
 @SqaleConstantRemediation("1min")
 public class NoTrailingWhitespaceCheck extends SquidCheck<LexerlessGrammar> {
 

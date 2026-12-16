@@ -1,0 +1,40 @@
+<p>Starting an SSH daemon with <code>ssh:daemon/1,2,3</code> exposes a network service that can give remote shell or channel
+access to the node. Its configuration is security-sensitive, and vulnerable OTP versions are directly exploitable:
+CVE-2025-32433 (CVSS 10.0) allowed unauthenticated remote code execution in the OTP SSH server before OTP 27.3.3, 26.2.5.11 and
+25.3.2.20.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the daemon is reachable from untrusted networks;</li>
+  <li>password authentication, the default Erlang shell or exec are enabled without a real need;</li>
+  <li>the OTP version in production is not patched for known SSH vulnerabilities.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Run a patched OTP release and keep it up to date.</li>
+  <li>Bind to a local or management interface only and restrict access with a firewall.</li>
+  <li>Use public key authentication, set <code>{shell, disabled}</code> and <code>{exec, disabled}</code> unless needed, and restrict <code>subsystems</code>.</li>
+  <li>Limit <code>max_sessions</code>, and set <code>auth_methods</code> and <code>modify_algorithms</code> explicitly.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+start() ->
+    ssh:daemon(2222, [{system_dir, "/etc/ssh"}, {user_passwords, [{"admin", "admin"}]}]).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+start() ->
+    ssh:daemon({127,0,0,1}, 2222, [{system_dir, "/etc/my_app/ssh"},
+                                   {user_dir, "/etc/my_app/ssh/users"},
+                                   {auth_methods, "publickey"},
+                                   {shell, disabled},
+                                   {exec, disabled}]).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A05_2021-Security_Misconfiguration/">OWASP Top 10 2021 Category A5 - Security Misconfiguration</a></li>
+  <li><a href="https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/">OWASP Top 10 2021 Category A7 - Identification and Authentication Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/284.html">CWE-284 - Improper Access Control</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/306.html">CWE-306 - Missing Authentication for Critical Function</a></li>
+  <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-32433">CVE-2025-32433</a></li>
+</ul>

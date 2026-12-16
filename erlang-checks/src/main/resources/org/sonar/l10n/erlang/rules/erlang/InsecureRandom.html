@@ -1,0 +1,30 @@
+<p>The <code>random</code> module is deprecated and predictable, and the default algorithms of the <code>rand</code> module
+(<code>rand:uniform/0,1</code>, <code>rand:bytes/1</code>, ...) are not cryptographically secure: their output can be predicted
+once part of it is known. Using them to generate tokens, session identifiers, keys, nonces or passwords is security-sensitive.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the generated value must be unpredictable, for example a secret, a token or an identifier exposed to clients;</li>
+  <li>an attacker could gain anything by guessing the value.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions. Simulations, jitter and load balancing are fine.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Use <code>crypto:strong_rand_bytes/1</code> for secrets.</li>
+  <li>Use <code>rand:uniform_s/2</code> with a state from <code>crypto:rand_seed_s/0</code> when you need secure integers.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+session_id() ->
+    integer_to_binary(rand:uniform(1 bsl 64)).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+session_id() ->
+    binary:encode_hex(crypto:strong_rand_bytes(16)).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A02_2021-Cryptographic_Failures/">OWASP Top 10 2021 Category A2 - Cryptographic Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/330.html">CWE-330 - Use of Insufficiently Random Values</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/338.html">CWE-338 - Use of Cryptographically Weak PRNG</a></li>
+</ul>

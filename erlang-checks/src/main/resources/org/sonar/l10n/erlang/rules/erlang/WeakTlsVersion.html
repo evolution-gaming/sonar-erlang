@@ -1,0 +1,20 @@
+<p>SSL 3.0, TLS 1.0, TLS 1.1 and DTLS 1.0 are deprecated (RFC 8996) and vulnerable to known attacks such as POODLE and BEAST.
+Enabling them in the <code>versions</code> option of <code>ssl</code> or of a TLS client or server lets an attacker downgrade
+the connection.</p>
+<h2>Noncompliant Code Example</h2>
+<pre>
+listen(Port) ->
+    ssl:listen(Port, [{versions, ['tlsv1.2', 'tlsv1.1', tlsv1]}, {certfile, "cert.pem"}, {keyfile, "key.pem"}]).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+listen(Port) ->
+    ssl:listen(Port, [{versions, ['tlsv1.3', 'tlsv1.2']}, {certfile, "cert.pem"}, {keyfile, "key.pem"}]).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A02_2021-Cryptographic_Failures/">OWASP Top 10 2021 Category A2 - Cryptographic Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/326.html">CWE-326 - Inadequate Encryption Strength</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/327.html">CWE-327 - Use of a Broken or Risky Cryptographic Algorithm</a></li>
+  <li><a href="https://datatracker.ietf.org/doc/html/rfc8996">RFC 8996 - Deprecating TLS 1.0 and TLS 1.1</a></li>
+</ul>

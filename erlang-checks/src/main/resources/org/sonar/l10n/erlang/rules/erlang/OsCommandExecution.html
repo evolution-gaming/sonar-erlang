@@ -1,0 +1,32 @@
+<p>Running operating system commands built from dynamic data is security-sensitive. <code>os:cmd/1,2</code> passes its argument to
+a shell, and <code>open_port({spawn, Command}, ...)</code> also goes through the shell, so shell metacharacters in the data let an
+attacker run arbitrary commands.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>any part of the command line comes from a user, a file, a message or the environment;</li>
+  <li>the data is not validated against a strict allow-list.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Use <code>open_port({spawn_executable, Path}, [{args, Args}])</code>, which does not invoke a shell and passes arguments separately.</li>
+  <li>Use <code>os:find_executable/1</code> to resolve the program path.</li>
+  <li>Validate every argument against an allow-list.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+ping(Host) ->
+    os:cmd("ping -c 1 " ++ Host).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+ping(Host) ->
+    Ping = os:find_executable("ping"),
+    open_port({spawn_executable, Ping}, [{args, ["-c", "1", Host]}, exit_status]).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A03_2021-Injection/">OWASP Top 10 2021 Category A3 - Injection</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/78.html">CWE-78 - Improper Neutralization of Special Elements used in an OS Command</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/88.html">CWE-88 - Argument Injection or Modification</a></li>
+</ul>

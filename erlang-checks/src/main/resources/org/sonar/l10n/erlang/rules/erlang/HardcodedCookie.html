@@ -1,0 +1,24 @@
+<p>The distribution cookie is the only secret that protects an Erlang cluster: any node that knows it can connect and run
+arbitrary code on every other node (for example with <code>rpc:call/4</code>). Hard-coding the cookie in source code with
+<code>erlang:set_cookie/1,2</code> or <code>auth:set_cookie/1,2</code> exposes it to everyone who can read the code, its history
+or the compiled beam files.</p>
+<h2>Noncompliant Code Example</h2>
+<pre>
+start() ->
+    erlang:set_cookie(node(), 'my_secret_cookie').
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+start() ->
+    {ok, Cookie} = application:get_env(my_app, cookie),  % injected at deploy time
+    erlang:set_cookie(node(), Cookie).
+</pre>
+<p>Better still, let the release tooling read the cookie from a protected <code>~/.erlang.cookie</code> file or from
+<code>-setcookie</code> provided by a secret manager, and use TLS distribution (<code>-proto_dist inet_tls</code>).</p>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/">OWASP Top 10 2021 Category A7 - Identification and Authentication Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/798.html">CWE-798 - Use of Hard-coded Credentials</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/321.html">CWE-321 - Use of Hard-coded Cryptographic Key</a></li>
+  <li><a href="https://www.erlang.org/doc/system/distributed.html">Erlang - Distributed Erlang security</a></li>
+</ul>

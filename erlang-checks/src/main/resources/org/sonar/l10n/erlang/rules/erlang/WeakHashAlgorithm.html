@@ -1,0 +1,32 @@
+<p>MD4, MD5, SHA-1 and RIPEMD-160 are no longer considered secure: practical collision attacks exist for all of them except
+RIPEMD-160, which has a too short output for modern use. Using them for signatures, integrity checks, password storage or tokens
+is security-sensitive. This rule reports <code>erlang:md5/1</code>, <code>erlang:md5_init/0</code> and
+<code>crypto:hash/2</code>, <code>crypto:hash_init/1</code> with <code>md4</code>, <code>md5</code>, <code>sha</code> or
+<code>ripemd160</code>.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the hash protects integrity or authenticity, or is used to store passwords;</li>
+  <li>an attacker could benefit from producing two inputs with the same hash.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions. A non-security use, such as a cache key, is acceptable.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Use <code>sha256</code>, <code>sha384</code>, <code>sha512</code> or <code>sha3_*</code>.</li>
+  <li>For passwords use a dedicated slow function such as <code>crypto:pbkdf2_hmac/5</code>, bcrypt or argon2.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+fingerprint(Data) ->
+    crypto:hash(md5, Data).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+fingerprint(Data) ->
+    crypto:hash(sha256, Data).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A02_2021-Cryptographic_Failures/">OWASP Top 10 2021 Category A2 - Cryptographic Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/327.html">CWE-327 - Use of a Broken or Risky Cryptographic Algorithm</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/328.html">CWE-328 - Use of Weak Hash</a></li>
+</ul>

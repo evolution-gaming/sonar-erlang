@@ -20,8 +20,13 @@
  */
 package org.sonar.plugins.erlang.rules;
 
+import java.util.Locale;
+
+import org.sonar.api.rules.RuleAnnotationUtils;
+import org.sonar.api.rules.RuleType;
 import org.sonar.api.server.rule.RulesDefinition;
 import org.sonar.erlang.checks.CheckList;
+import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.plugins.erlang.languages.ErlangLanguage;
 import org.sonar.squidbridge.annotations.AnnotationBasedRulesDefinition;
 
@@ -31,7 +36,35 @@ public class ErlangChecksRuleDefinition implements RulesDefinition {
   public void define(Context context) {
     NewRepository repository = context.createRepository(CheckList.REPOSITORY_KEY, ErlangLanguage.KEY).setName(CheckList.REPOSITORY_NAME);
     new AnnotationBasedRulesDefinition(repository, ErlangLanguage.KEY).addRuleClasses(false, CheckList.getChecks());
+    for (Class<?> check : CheckList.getChecks()) {
+      addMetadata(repository, check);
+    }
     repository.done();
+  }
+
+  /**
+   * Sets the rule type and the security standards (CWE, OWASP Top 10 2021) declared with {@link RuleMetadata}.
+   */
+  private static void addMetadata(NewRepository repository, Class<?> check) {
+    RuleMetadata metadata = check.getAnnotation(RuleMetadata.class);
+    if (metadata == null) {
+      return;
+    }
+    NewRule rule = repository.rule(RuleAnnotationUtils.getRuleKey(check));
+    if (rule == null) {
+      return;
+    }
+    if (!metadata.type().isEmpty()) {
+      rule.setType(RuleType.valueOf(metadata.type()));
+    }
+    if (metadata.cwe().length > 0) {
+      rule.addCwe(metadata.cwe());
+      rule.addTags("cwe");
+    }
+    for (String category : metadata.owaspTop10()) {
+      rule.addOwaspTop10(OwaspTop10Version.Y2021, OwaspTop10.valueOf(category));
+      rule.addTags("owasp-" + category.toLowerCase(Locale.ROOT));
+    }
   }
 
 }

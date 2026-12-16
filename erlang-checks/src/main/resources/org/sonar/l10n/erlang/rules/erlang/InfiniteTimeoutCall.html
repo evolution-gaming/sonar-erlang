@@ -1,0 +1,18 @@
+<p>A synchronous call such as <code>gen_server:call/3</code>, <code>gen_statem:call/3</code> or <code>gen_event:call/4</code>
+with the timeout <code>infinity</code> blocks the caller forever if the callee is stuck, overloaded or part of a call cycle. This
+can freeze a whole supervision tree and is a frequent cause of production incidents.</p>
+<p>The default 5 second timeout, or an explicit finite timeout, makes the failure visible and lets supervisors restart the
+process.</p>
+<h2>Noncompliant Code Example</h2>
+<pre>
+get(Key) ->
+    gen_server:call(?SERVER, {get, Key}, infinity).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+get(Key) ->
+    gen_server:call(?SERVER, {get, Key}, 15_000).
+</pre>
+<h2>Exceptions</h2>
+<p>An infinite timeout can be acceptable when the callee is guaranteed to reply, for example during application start-up, or
+when the caller is monitored by another mechanism. Mark such cases as reviewed.</p>

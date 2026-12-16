@@ -1,0 +1,33 @@
+<p><code>binary_to_term/1</code> decodes any external term, including new atoms, funs and references. Decoding data that an attacker
+controls can exhaust the atom table and can create funs that are executed later. <code>binary_to_term/2</code> with the
+<code>safe</code> option refuses to create new atoms and external funs.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the binary can come from the network, a file, a database or another node you do not fully trust;</li>
+  <li>the decoded term is passed to <code>apply</code>, executed as a fun or used to build atoms.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Always use <code>binary_to_term(Bin, [safe])</code> for data that is not fully trusted.</li>
+  <li>Prefer a data format with a schema (JSON, Protobuf, ...) at trust boundaries.</li>
+  <li>Validate the shape of the decoded term before using it.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+handle_info({tcp, _Sock, Data}, State) ->
+    Msg = binary_to_term(Data),
+    {noreply, process(Msg, State)}.
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+handle_info({tcp, _Sock, Data}, State) ->
+    Msg = binary_to_term(Data, [safe]),
+    {noreply, process(Msg, State)}.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/">OWASP Top 10 2021 Category A8 - Software and Data Integrity Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/502.html">CWE-502 - Deserialization of Untrusted Data</a></li>
+  <li><a href="https://erlef.github.io/security-wg/secure_coding_and_deployment_hardening/serialisation">EEF Security WG - Serialisation and deserialisation</a></li>
+</ul>

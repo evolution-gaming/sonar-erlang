@@ -39,7 +39,8 @@ public class ErlangQualityProfileTest {
 
     assertThat(profile.language()).isEqualTo("erlang");
     assertThat(profile.name()).isEqualTo("Sonar way");
-    assertThat(profile.rules().size()).isEqualTo(100);
+    // 27 built-in checks (16 general + 11 security; formatting rules are opt-in) + 76 external Dialyzer/Elvis/Xref rules
+    assertThat(profile.rules().size()).isEqualTo(103);
   }
 
 }

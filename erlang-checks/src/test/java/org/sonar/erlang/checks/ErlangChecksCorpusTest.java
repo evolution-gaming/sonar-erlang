@@ -76,6 +76,10 @@ public class ErlangChecksCorpusTest {
         .collect(Collectors.toList());
     }
 
+    // Optional: -Derlang.corpus.details=AtomExhaustionCheck,OsCommandExecutionCheck lists every issue of these checks
+    String detailProp = System.getProperty("erlang.corpus.details", "");
+    java.util.Set<String> detailChecks = new java.util.HashSet<>(java.util.Arrays.asList(detailProp.split(",")));
+    List<String> details = new ArrayList<>();
     List<String> failures = new ArrayList<>();
     Map<String, Integer> issues = new TreeMap<>();
     ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -85,7 +89,11 @@ public class ErlangChecksCorpusTest {
         Future<List<CheckMessage>> future = executor.submit(() -> scan(file.toFile()));
         try {
           for (CheckMessage message : future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            issues.merge(message.getCheck().getClass().getSimpleName(), 1, Integer::sum);
+            String checkName = message.getCheck().getClass().getSimpleName();
+            issues.merge(checkName, 1, Integer::sum);
+            if (detailChecks.contains(checkName)) {
+              details.add(checkName + " " + file + ":" + message.getLine() + " " + message.formatDefaultMessage());
+            }
           }
         } catch (TimeoutException e) {
           future.cancel(true);
@@ -108,6 +116,10 @@ public class ErlangChecksCorpusTest {
       failures.forEach(out::println);
       out.println("issues per check:");
       issues.forEach((check, count) -> out.printf("  %s=%d%n", check, count));
+      if (!details.isEmpty()) {
+        out.println("details:");
+        details.forEach(out::println);
+      }
     }
     System.out.printf("CHECKS-CORPUS files=%d failed=%d time=%dms report=%s%n",
       files.size(), failures.size(), millis, report.getAbsolutePath());
