@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -43,7 +44,8 @@ public class NoEmacsStyleLeadingCommasCheck extends SquidCheck<LexerlessGrammar>
   public void visitNode(AstNode ast) {
     AstNode previousNode = ast.getPreviousSibling();
     int astTokenLine = ast.getToken().getLine();
-    if (previousNode.getToken().getLine() != astTokenLine && previousNode.getLastToken().getLine() != astTokenLine) {
+    int previousNodeEndLine = TokenLines.endLine(previousNode.getLastToken());
+    if (previousNode.getToken().getLine() != astTokenLine && previousNodeEndLine != astTokenLine) {
       getContext().createLineViolation(this, "No Emacs-style leading commas.",
         astTokenLine);
     }

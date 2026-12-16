@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -38,5 +39,14 @@ public class NoEmacsStyleLeadingCommasTest {
       "src/test/resources/checks/noemacsstyle.erl"), check);
     CheckMessagesVerifier.verify(file.getCheckMessages()).next().atLine(8).withMessage(
       "No Emacs-style leading commas.").next().atLine(9).next().atLine(17).noMore();
+  }
+
+  @Test
+  public void commasAfterClosingMultilineStringAreNotLeadingCommas() {
+    NoEmacsStyleLeadingCommasCheck check = new NoEmacsStyleLeadingCommasCheck();
+
+    SourceFile file = TestHelper.scanSingleFile(new File(
+      "src/test/resources/checks/multiline_strings.erl"), check);
+    CheckMessagesVerifier.verify(file.getCheckMessages()).noMore();
   }
 }

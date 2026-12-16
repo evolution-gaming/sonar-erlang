@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -39,9 +40,10 @@ public class ErlangQualityProfileTest {
 
     assertThat(profile.language()).isEqualTo("erlang");
     assertThat(profile.name()).isEqualTo("Sonar way");
-    // 30 built-in checks (14 general + 16 security; formatting rules and IsTailRecursive/MethodHasSpecs are opt-in)
+    // 40 built-in checks (14 general, 18 security, 3 pitfall/obsolete, ParsingError and 4 low-noise formatting
+    // rules; the other formatting rules and IsTailRecursive/MethodHasSpecs are not included)
     // + 76 external Dialyzer/Elvis/Xref rules
-    assertThat(profile.rules().size()).isEqualTo(106);
+    assertThat(profile.rules().size()).isEqualTo(116);
   }
 
 }

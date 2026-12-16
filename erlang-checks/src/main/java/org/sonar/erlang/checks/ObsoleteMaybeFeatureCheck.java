@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -22,6 +23,7 @@ package org.sonar.erlang.checks;
 
 import com.sonar.sslr.api.AstNode;
 import com.sonar.sslr.api.Token;
+import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
 import org.sonar.erlang.checks.security.ErlangAst;
@@ -34,9 +36,10 @@ import java.util.List;
 
 /**
  * -feature(maybe_expr, enable). is only needed on OTP 25 and 26: since OTP 27 the maybe expression is enabled
- * by default. Not in the default profile: code that still supports OTP 25/26 needs the attribute.
+ * by default. In the default profile, even though code that still supports OTP 25/26 needs the attribute.
  */
 @Rule(key = "ObsoleteMaybeFeature", priority = Priority.INFO, tags = "obsolete")
+@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.INFO)
 @SqaleConstantRemediation("2min")
 public class ObsoleteMaybeFeatureCheck extends SquidCheck<LexerlessGrammar> {
 

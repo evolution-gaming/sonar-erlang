@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -21,8 +22,10 @@
 package org.sonar.erlang.checks.security;
 
 import com.sonar.sslr.api.AstNode;
+import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
+import org.sonar.erlang.checks.CheckList;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
 import java.util.Arrays;
@@ -32,9 +35,10 @@ import java.util.Set;
 
 /**
  * A synchronous call with an infinite timeout blocks the caller forever when the callee is stuck,
- * which can deadlock a supervision tree. Not in the default profile: it is often intentional.
+ * which can deadlock a supervision tree. In the default profile, even though the call is often intentional.
  */
 @Rule(key = "InfiniteTimeoutCall", priority = Priority.MINOR, tags = "pitfall")
+@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MINOR)
 @SqaleConstantRemediation("10min")
 public class InfiniteTimeoutCallCheck extends AbstractCallCheck {
 

@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -20,8 +21,10 @@
  */
 package org.sonar.erlang.checks.security;
 
+import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
+import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
@@ -30,10 +33,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The rand and random modules are not cryptographically secure. Not in the default profile:
- * rand is mostly used for jitter and sampling, where it is fine.
+ * The rand and random modules are not cryptographically secure. In the default profile as a security hotspot:
+ * rand is mostly used for jitter and sampling, where it is fine, so the hotspot only asks for a review.
  */
 @Rule(key = "InsecureRandom", priority = Priority.MAJOR)
+@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MAJOR)
 @SqaleConstantRemediation("10min")
 @RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {330, 338}, owaspTop10 = {"A2"})
 public class InsecureRandomCheck extends AbstractCallCheck {

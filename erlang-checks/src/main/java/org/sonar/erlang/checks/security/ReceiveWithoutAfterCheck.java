@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -22,8 +23,10 @@ package org.sonar.erlang.checks.security;
 
 import com.sonar.sslr.api.AstNode;
 import com.sonar.sslr.api.Token;
+import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
+import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.parser.ErlangGrammarImpl;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 import org.sonar.squidbridge.checks.SquidCheck;
@@ -33,10 +36,11 @@ import java.util.List;
 
 /**
  * A receive without an after clause, or with after infinity, waits forever when the expected reply never
- * arrives, and the process hangs with its mailbox growing. Not in the default profile: process loops wait
- * forever on purpose.
+ * arrives, and the process hangs with its mailbox growing. In the default profile, even though process loops
+ * wait forever on purpose.
  */
 @Rule(key = "ReceiveWithoutAfter", priority = Priority.MINOR, tags = "pitfall")
+@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MINOR)
 @SqaleConstantRemediation("10min")
 public class ReceiveWithoutAfterCheck extends SquidCheck<LexerlessGrammar> {
 

@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -24,17 +25,20 @@ import com.sonar.sslr.api.AstNode;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
+import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
 /**
  * A public named ETS table can be read and written by every process of the node under a well-known name, so
- * any code can corrupt or read the state behind it. Not in the default profile: shared caches are often
- * public on purpose.
+ * any code can corrupt or read the state behind it. In the default profile as a security hotspot: shared
+ * caches are often public on purpose, so the hotspot only asks for a review.
  */
 @Rule(key = "PublicNamedEtsTable", priority = Priority.MINOR)
+@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MINOR)
 @SqaleConstantRemediation("15min")
 @RuleMetadata(type = "SECURITY_HOTSPOT", cwe = {284, 362}, owaspTop10 = {"A1"})
 public class PublicNamedEtsTableCheck extends AbstractCallCheck {

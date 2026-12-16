@@ -4,6 +4,7 @@
  * Copyright © 2018 Denes Hegedus (Cursor Insight Ltd.) <hegedenes@cursorinsight.com>
  * Copyright © 2020 Andris Raugulis <moo@arthepsy.eu>
  * Copyright © 2021 Daniils Petrovs <dpetrovs@evolution.com>
+ * Copyright © 2026 MingMing Gui <ahqsgmm@gmail.com>
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
@@ -35,6 +36,7 @@ import org.sonar.sslr.parser.LexerlessGrammar;
 public class IndentionSizeCheck extends SquidCheck<LexerlessGrammar> implements AstAndTokenVisitor {
 
   private Token previousToken;
+  private int previousTokenEndLine;
   private int numOfViolations = 0;
 
   @RuleProperty(key = "regularExpression", defaultValue = "4")
@@ -43,17 +45,22 @@ public class IndentionSizeCheck extends SquidCheck<LexerlessGrammar> implements 
   @Override
   public void visitFile(AstNode astNode) {
     previousToken = null;
+    previousTokenEndLine = 0;
     numOfViolations = 0;
   }
 
   @Override
   public void leaveFile(AstNode astNode) {
     previousToken = null;
+    previousTokenEndLine = 0;
   }
 
   @Override
   public void visitToken(Token token) {
-    if (numOfViolations < 100 && !token.isGeneratedCode() && (previousToken == null || previousToken.getLine() != token.getLine())){
+    if (token.isGeneratedCode()) {
+      return;
+    }
+    if (numOfViolations < 100 && (previousToken == null || token.getLine() > previousTokenEndLine)) {
       if (token.getColumn() % indentionSize != 0) {
         getContext()
           .createLineViolation(
@@ -67,8 +74,9 @@ public class IndentionSizeCheck extends SquidCheck<LexerlessGrammar> implements 
             token.getColumn(), indentionSize);
         }
       }
-      previousToken = token;
     }
+    previousToken = token;
+    previousTokenEndLine = TokenLines.endLine(token);
   }
 
 }
