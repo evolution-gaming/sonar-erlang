@@ -1,0 +1,38 @@
+<p>An ETS table created with both <code>public</code> and <code>named_table</code> can be read and written by any process on the
+node that knows its name. Any code loaded on the node, including a plugin or a compromised dependency, can then change or
+read cached sessions, tokens or permissions, and concurrent writers can leave the table in an inconsistent state.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the table holds credentials, sessions, permissions or other data that drives security decisions;</li>
+  <li>processes other than the owner write to the table;</li>
+  <li>the node runs code you do not fully control, such as plugins or user-supplied modules.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Create the table as <code>protected</code> (the default) so only the owner process can write to it, and route writes
+  through that process.</li>
+  <li>If a public table is needed for performance, do not name it; pass the table identifier only to the processes that need
+  it.</li>
+  <li>Do not store secrets in a table that other processes can read: a <code>protected</code> table is still readable by
+  every process of the node, so keep secrets in a <code>private</code> table.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+init([]) ->
+    ets:new(sessions, [set, public, named_table]),
+    {ok, #{}}.
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+init([]) ->
+    ets:new(sessions, [set, protected, named_table, {read_concurrency, true}]),
+    {ok, #{}}.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A01_2021-Broken_Access_Control/">OWASP Top 10 2021 Category A1 - Broken Access Control</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/284.html">CWE-284 - Improper Access Control</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/667.html">CWE-667 - Improper Locking</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/stdlib/ets.html">Erlang/OTP documentation - ets</a></li>
+</ul>

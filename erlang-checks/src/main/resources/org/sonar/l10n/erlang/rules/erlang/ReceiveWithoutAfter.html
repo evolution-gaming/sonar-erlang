@@ -1,0 +1,25 @@
+<p>A <code>receive</code> expression without an <code>after</code> clause waits forever when the expected message never
+arrives, for example because the sender crashed or the message pattern does not match. The process hangs silently, its
+mailbox can grow without bound, and callers that wait on it hang as well.</p>
+<p>An <code>after</code> clause with a finite timeout makes the failure visible and lets the process recover or crash so that
+its supervisor can restart it.</p>
+<h2>Noncompliant Code Example</h2>
+<pre>
+wait_reply(Ref) ->
+    receive
+        {Ref, Reply} -> {ok, Reply}
+    end.
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+wait_reply(Ref) ->
+    receive
+        {Ref, Reply} -> {ok, Reply}
+    after 5_000 ->
+        {error, timeout}
+    end.
+</pre>
+<h2>Exceptions</h2>
+<p>The main loop of a hand-written server process, which is meant to wait for the next request indefinitely, does not need
+a timeout. Such loops are better written as <code>gen_server</code> or <code>gen_statem</code> callbacks; otherwise mark them
+as reviewed.</p>

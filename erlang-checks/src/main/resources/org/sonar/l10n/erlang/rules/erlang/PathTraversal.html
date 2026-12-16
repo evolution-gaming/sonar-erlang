@@ -1,0 +1,39 @@
+<p>Functions of the <code>file</code> module such as <code>file:read_file/1</code>, <code>file:write_file/2</code>,
+<code>file:delete/1</code> or <code>file:consult/1</code> act on whatever path they receive. When the path is built from a
+request parameter, a message or a database value, a value such as <code>../../etc/passwd</code> or an absolute path lets an
+attacker read, overwrite or delete files outside the intended directory. <code>file:consult/1</code>, <code>file:eval/1</code>
+and <code>file:script/1</code> also evaluate the file content as Erlang terms or expressions.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>a part of the path comes from a client, a message, a file or another node you do not fully trust;</li>
+  <li>the path is not checked with <code>filelib:safe_relative_path/2</code> or compared against an allow-list before use;</li>
+  <li>the process runs with more file system rights than the feature needs.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Validate the untrusted part with <code>filelib:safe_relative_path/2</code> and reject the request when it returns
+  <code>unsafe</code>.</li>
+  <li>Prefer identifiers that are mapped to file names on the server side instead of file names sent by the client.</li>
+  <li>Never pass untrusted paths to <code>file:consult/1</code>, <code>file:eval/1</code> or <code>file:script/1</code>.</li>
+  <li>Run the node with an operating system user that can only reach the directories it needs.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+download(Name) ->
+    file:read_file(filename:join("/srv/files", Name)).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+download(Name) ->
+    case filelib:safe_relative_path(Name, "/srv/files") of
+        unsafe -> {error, forbidden};
+        Safe -> file:read_file(filename:join("/srv/files", Safe))
+    end.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A01_2021-Broken_Access_Control/">OWASP Top 10 2021 Category A1 - Broken Access Control</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/22.html">CWE-22 - Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/stdlib/filelib.html">Erlang/OTP documentation - filelib:safe_relative_path/2</a></li>
+</ul>

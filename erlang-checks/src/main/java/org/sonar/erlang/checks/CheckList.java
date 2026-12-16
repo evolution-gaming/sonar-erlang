@@ -27,13 +27,20 @@ import org.sonar.erlang.checks.security.HardcodedCookieCheck;
 import org.sonar.erlang.checks.security.HardcodedPasswordCheck;
 import org.sonar.erlang.checks.security.InfiniteTimeoutCallCheck;
 import org.sonar.erlang.checks.security.InsecureRandomCheck;
+import org.sonar.erlang.checks.security.MissingFormatStatusCheck;
 import org.sonar.erlang.checks.security.OsCommandExecutionCheck;
+import org.sonar.erlang.checks.security.PathTraversalCheck;
+import org.sonar.erlang.checks.security.PublicNamedEtsTableCheck;
+import org.sonar.erlang.checks.security.ReceiveWithoutAfterCheck;
+import org.sonar.erlang.checks.security.RegexInjectionCheck;
 import org.sonar.erlang.checks.security.SshDaemonCheck;
+import org.sonar.erlang.checks.security.TimingUnsafeCompareCheck;
 import org.sonar.erlang.checks.security.TlsVerifyNoneCheck;
 import org.sonar.erlang.checks.security.UnsafeBinaryToTermCheck;
 import org.sonar.erlang.checks.security.WeakCipherAlgorithmCheck;
 import org.sonar.erlang.checks.security.WeakHashAlgorithmCheck;
 import org.sonar.erlang.checks.security.WeakTlsVersionCheck;
+import org.sonar.erlang.checks.security.XmerlXxeCheck;
 
 import java.util.List;
 
@@ -63,7 +70,9 @@ public final class CheckList {
       DynamicCodeExecutionCheck.class, TlsVerifyNoneCheck.class, WeakTlsVersionCheck.class,
       WeakHashAlgorithmCheck.class, WeakCipherAlgorithmCheck.class, InsecureRandomCheck.class,
       HardcodedCookieCheck.class, HardcodedPasswordCheck.class, SshDaemonCheck.class,
-      InfiniteTimeoutCallCheck.class);
+      InfiniteTimeoutCallCheck.class, TimingUnsafeCompareCheck.class, MissingFormatStatusCheck.class,
+      PathTraversalCheck.class, RegexInjectionCheck.class, XmerlXxeCheck.class, ReceiveWithoutAfterCheck.class,
+      PublicNamedEtsTableCheck.class, ObsoleteMaybeFeatureCheck.class);
   }
 
 }

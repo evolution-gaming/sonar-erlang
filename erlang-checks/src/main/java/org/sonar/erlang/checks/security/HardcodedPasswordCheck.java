@@ -28,7 +28,6 @@ import org.sonar.erlang.checks.CheckList;
 import org.sonar.erlang.checks.RuleMetadata;
 import org.sonar.squidbridge.annotations.SqaleConstantRemediation;
 
-import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
@@ -97,28 +96,7 @@ public class HardcodedPasswordCheck extends AbstractKeyValueCheck {
    * (rebar3 layout: *_testlib.erl, *_test_helpers.erl) carry dummy credentials on purpose.
    */
   private boolean isTestFile() {
-    File file = getContext().getFile();
-    return file != null && (isTestFileName(file.getName()) || isInTestDirectory(file.getPath()));
-  }
-
-  static boolean isTestFileName(String name) {
-    return name.endsWith("_SUITE.erl") || name.endsWith("_tests.erl");
-  }
-
-  /**
-   * Only the two directories nearest to the file count (test/foo_testlib.erl, test/props/prop_foo.erl), so a
-   * checkout under some ancestor directory named "test" (or Maven's src/test/resources) does not exempt the
-   * whole project.
-   */
-  static boolean isInTestDirectory(String path) {
-    String[] parts = path.replace('\\', '/').split("/");
-    int fileIndex = parts.length - 1;
-    for (int i = Math.max(0, fileIndex - 2); i < fileIndex; i++) {
-      if ("test".equals(parts[i])) {
-        return true;
-      }
-    }
-    return false;
+    return TestFiles.isTestFile(getContext().getFile());
   }
 
   /** Whole '_'-separated words that mark documentation helpers. */

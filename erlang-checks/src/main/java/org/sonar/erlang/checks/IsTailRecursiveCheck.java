@@ -21,7 +21,6 @@
 package org.sonar.erlang.checks;
 
 import com.sonar.sslr.api.AstNode;
-import org.sonar.check.BelongsToProfile;
 import org.sonar.check.Priority;
 import org.sonar.check.Rule;
 import org.sonar.erlang.parser.ErlangGrammarImpl;
@@ -32,7 +31,6 @@ import org.sonar.sslr.parser.LexerlessGrammar;
 import javax.annotation.Nullable;
 
 @Rule(key = "IsTailRecursive", priority = Priority.MAJOR, tags = "bug")
-@BelongsToProfile(title = CheckList.REPOSITORY_NAME, priority = Priority.MAJOR)
 @SqaleConstantRemediation("1h")
 public class IsTailRecursiveCheck extends SquidCheck<LexerlessGrammar> {
 

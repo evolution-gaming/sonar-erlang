@@ -1,0 +1,36 @@
+<p>The <code>re</code> module compiles its pattern with PCRE. When a pattern is built from a request parameter, a message or a
+database value, an attacker can change what the expression matches, or send a pattern with nested quantifiers such as
+<code>(a+)+$</code> that makes matching take exponential time (ReDoS) and blocks the scheduler that runs the process.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>a part of the pattern comes from a client, a message, a file or another node you do not fully trust;</li>
+  <li>the untrusted part is inserted without escaping its special characters;</li>
+  <li>matching runs without <code>match_limit</code> or <code>match_limit_recursion</code>.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Do not build patterns from untrusted data. To search for a literal text, use <code>binary:match/2</code> or
+  <code>string:find/2</code>.</li>
+  <li>If the pattern must contain untrusted text, quote it between <code>\Q</code> and <code>\E</code> after removing any
+  <code>\E</code> it contains.</li>
+  <li>Pass <code>{match_limit, N}</code> and <code>{match_limit_recursion, N}</code> to <code>re:run/3</code> to bound the
+  matching time.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+filter(Prefix, Lines) ->
+    [L || L <- Lines, re:run(L, "^" ++ Prefix) =/= nomatch].
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+filter(Prefix, Lines) ->
+    [L || L <- Lines, string:prefix(L, Prefix) =/= nomatch].
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A03_2021-Injection/">OWASP Top 10 2021 Category A3 - Injection</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/1333.html">CWE-1333 - Inefficient Regular Expression Complexity</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/625.html">CWE-625 - Permissive Regular Expression</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/stdlib/re.html">Erlang/OTP documentation - re</a></li>
+</ul>

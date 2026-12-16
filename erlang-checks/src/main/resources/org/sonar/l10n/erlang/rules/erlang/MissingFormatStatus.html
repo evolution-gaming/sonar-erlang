@@ -1,0 +1,44 @@
+<p>When a <code>gen_server</code> or <code>gen_statem</code> crashes, OTP writes the whole server state to the crash report.
+<code>sys:get_status/1</code>, observer and remote shells show the same state. If the state holds a password, a token or a
+private key, the secret ends up in log files and in the hands of anyone who can inspect the process. The
+<code>format_status/1</code> callback (OTP 25 and later; <code>format_status/2</code> on older releases) lets the server replace
+sensitive fields before the state is printed.</p>
+<p>This rule raises an issue on a record with a credential field (for example <code>password</code>, <code>secret</code>,
+<code>token</code> or <code>api_key</code>) in a <code>gen_server</code> or <code>gen_statem</code> module that does not define
+<code>format_status</code>.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the record is used as the server state or is stored inside it;</li>
+  <li>crash reports or <code>sys:get_status/1</code> output are written to logs that other people or systems can read.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Implement <code>format_status/1</code> and replace secret fields with a placeholder.</li>
+  <li>Keep secrets out of the process state where possible, for example by fetching them when needed.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+-module(db_client).
+-behaviour(gen_server).
+
+-record(state, {user, api_key, conn}).
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+-module(db_client).
+-behaviour(gen_server).
+
+-record(state, {user, api_key, conn}).
+
+format_status(Status) ->
+    maps:map(fun(state, State) -> State#state{api_key = redacted};
+                (_, Value) -> Value
+             end, Status).
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/">OWASP Top 10 2021 Category A9 - Security Logging and Monitoring Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/532.html">CWE-532 - Insertion of Sensitive Information into Log File</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/stdlib/gen_server.html#c:format_status/1">gen_server:format_status/1</a></li>
+</ul>

@@ -40,6 +40,9 @@ public final class ErlangAst {
   private static final Pattern UNQUOTED_ATOM =
     Pattern.compile("[a-z\\u00DF-\\u00F6\\u00F8-\\u00FF][a-zA-Z0-9_@\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF]*+");
 
+  private static final Pattern VARIABLE =
+    Pattern.compile("[A-Z_\\u00C0-\\u00D6\\u00D8-\\u00DE][a-zA-Z0-9_@\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF]*+");
+
   /** Tokens that may appear around string parts in a constant string or binary: "a" "b", <<"a"/utf8>>. */
   private static final Set<String> STRING_PUNCTUATION =
     new HashSet<>(Arrays.asList("<<", ">>", ",", "/", ":", "utf8", "utf16", "utf32", "binary"));
@@ -194,6 +197,31 @@ public final class ErlangAst {
       if (atom != null && atoms.contains(atom)) {
         return true;
       }
+    }
+    return false;
+  }
+
+  /**
+   * True for a variable name such as Name or _Name; false for the anonymous variable _.
+   */
+  public static boolean isVariable(String text) {
+    return !"_".equals(text) && VARIABLE.matcher(text).matches();
+  }
+
+  /**
+   * True when the node uses a variable. Macro names (?MODULE, ?PREFIX) are not variables.
+   */
+  public static boolean containsVariable(AstNode node) {
+    if (node == null) {
+      return false;
+    }
+    String previous = "";
+    for (Token token : node.getTokens()) {
+      String value = token.getOriginalValue();
+      if (!"?".equals(previous) && !"??".equals(previous) && isVariable(value)) {
+        return true;
+      }
+      previous = value;
     }
     return false;
   }

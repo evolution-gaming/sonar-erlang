@@ -1,0 +1,41 @@
+<p><code>xmerl_scan</code> resolves entities and external DTDs while it parses. When the XML comes from a client or another
+system, a document that declares entities can expand to gigabytes in memory ("billion laughs"), read local files, or make the
+node fetch URLs (XML External Entity, XXE). Recent OTP releases reportedly changed the <code>allow_entities</code> default to
+<code>false</code>, but external DTDs can still be fetched unless a restrictive <code>fetch_fun</code> is given, and code that
+also runs on older releases keeps the old behaviour.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the XML document comes from a client, a message, an uploaded file or another system you do not fully trust;</li>
+  <li>the code may run on an OTP release where entities are expanded by default;</li>
+  <li>external DTDs or entities can be fetched while parsing.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Pass <code>{allow_entities, false}</code> to <code>xmerl_scan:string/2</code> and <code>xmerl_scan:file/2</code>.</li>
+  <li>Pass a <code>fetch_fun</code> that refuses to fetch external resources.</li>
+  <li>Limit the size of documents before parsing them.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+parse(Xml) ->
+    {Doc, _Rest} = xmerl_scan:string(Xml),
+    Doc.
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+parse(Xml) ->
+    NoFetch = fun(_Uri, _State) -> {error, external_resources_disabled} end,
+    {Doc, _Rest} = xmerl_scan:string(Xml, [{allow_entities, false}, {fetch_fun, NoFetch}]),
+    Doc.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A05_2021-Security_Misconfiguration/">OWASP Top 10 2021 Category A5 - Security
+  Misconfiguration</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/611.html">CWE-611 - Improper Restriction of XML External Entity
+  Reference</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/776.html">CWE-776 - Improper Restriction of Recursive Entity References in
+  DTDs ('XML Entity Expansion')</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/xmerl/xmerl_scan.html">Erlang/OTP documentation - xmerl_scan</a></li>
+</ul>

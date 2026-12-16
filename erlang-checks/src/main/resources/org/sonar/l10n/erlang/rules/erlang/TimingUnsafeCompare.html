@@ -1,0 +1,37 @@
+<p><code>=:=</code> and <code>==</code> stop at the first byte that differs, so the time a comparison takes depends on how
+many leading bytes match. When one side is a secret such as an HMAC, a signature or a password hash and the other side
+comes from a request, an attacker who can measure response times can guess the secret one byte at a time.
+<code>crypto:hash_equals/2</code> (OTP 25 and later) compares in constant time.</p>
+<h2>Ask Yourself Whether</h2>
+<ul>
+  <li>the value is a MAC, a signature, a token digest or a password hash;</li>
+  <li>the other operand comes from a client, a message or another untrusted source;</li>
+  <li>the result of the comparison decides whether a request is accepted.</li>
+</ul>
+<p>There is a risk if you answered yes to any of those questions.</p>
+<h2>Recommended Secure Coding Practices</h2>
+<ul>
+  <li>Compare secrets with <code>crypto:hash_equals/2</code>. Both arguments must be binaries of the same size, so compare
+  the computed MAC with the received one, not the raw secret.</li>
+  <li>For password storage, use a dedicated password hashing library that provides its own verification function.</li>
+</ul>
+<h2>Sensitive Code Example</h2>
+<pre>
+verify(Key, Body, Signature) ->
+    Expected = crypto:mac(hmac, sha256, Key, Body),
+    Expected =:= Signature.
+</pre>
+<h2>Compliant Solution</h2>
+<pre>
+verify(Key, Body, Signature) when byte_size(Signature) =:= 32 ->
+    Expected = crypto:mac(hmac, sha256, Key, Body),
+    crypto:hash_equals(Expected, Signature);
+verify(_Key, _Body, _Signature) ->
+    false.
+</pre>
+<h2>See</h2>
+<ul>
+  <li><a href="https://owasp.org/Top10/A02_2021-Cryptographic_Failures/">OWASP Top 10 2021 Category A2 - Cryptographic Failures</a></li>
+  <li><a href="https://cwe.mitre.org/data/definitions/208.html">CWE-208 - Observable Timing Discrepancy</a></li>
+  <li><a href="https://www.erlang.org/doc/apps/crypto/crypto.html#hash_equals/2">crypto:hash_equals/2</a></li>
+</ul>

@@ -161,17 +161,17 @@ public class SecurityChecksTest {
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("password_hash"));
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("pwd_policy"));
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isCredentialKey("username"));
-    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isTestFileName("emqx_authn_SUITE.erl"));
-    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isTestFileName("emqx_authn_tests.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestFileName("emqx_authn.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestFileName("suite.erl"));
-    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("apps/emqx_bridge/test/emqx_bridge_v2_testlib.erl"));
-    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("C:\\src\\app\\test\\helpers.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("apps/emqx_auth/src/emqx_authn.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("apps/latest/src/a.erl"));
-    org.junit.Assert.assertTrue(HardcodedPasswordCheck.isInTestDirectory("apps/emqx/test/props/prop_emqx_base62.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory("/home/ci/test/ws/apps/emqx/src/emqx.erl"));
-    org.junit.Assert.assertFalse(HardcodedPasswordCheck.isInTestDirectory(
+    org.junit.Assert.assertTrue(TestFiles.isTestFileName("emqx_authn_SUITE.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isTestFileName("emqx_authn_tests.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isTestFileName("emqx_authn.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isTestFileName("suite.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isInTestDirectory("apps/emqx_bridge/test/emqx_bridge_v2_testlib.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isInTestDirectory("C:\\src\\app\\test\\helpers.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isInTestDirectory("apps/emqx_auth/src/emqx_authn.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isInTestDirectory("apps/latest/src/a.erl"));
+    org.junit.Assert.assertTrue(TestFiles.isInTestDirectory("apps/emqx/test/props/prop_emqx_base62.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isInTestDirectory("/home/ci/test/ws/apps/emqx/src/emqx.erl"));
+    org.junit.Assert.assertFalse(TestFiles.isInTestDirectory(
       "erlang-checks/src/test/resources/checks/security/hardcoded_password.erl"));
   }
 
@@ -186,6 +186,90 @@ public class SecurityChecksTest {
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestOrExampleFunction("resample_config"));
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestOrExampleFunction("counterexample_db"));
     org.junit.Assert.assertFalse(HardcodedPasswordCheck.isTestOrExampleFunction(null));
+  }
+
+  @Test
+  public void timing_unsafe_compare() {
+    assertIssues("timing_unsafe_compare.erl", new TimingUnsafeCompareCheck(),
+      "Make sure this secret value is compared with crypto:hash_equals/2; equality operators leak timing information.",
+      5, 6, 7, 13);
+  }
+
+  @Test
+  public void missing_format_status() {
+    verify("missing_format_status.erl", new MissingFormatStatusCheck())
+      .next().atLine(5).withMessage("Implement format_status/1 so that the \"api_key\" field of this record is not"
+        + " written to crash reports and sys:get_status/1 output.")
+      .next().atLine(7).withMessage("Implement format_status/1 so that the \"password\" field of this record is not"
+        + " written to crash reports and sys:get_status/1 output.")
+      .noMore();
+    // -behavior spelling; a credential nested in a default value is not a field
+    assertIssues("missing_format_status_statem.erl", new MissingFormatStatusCheck(), null, 5);
+    // format_status/1 defined, or not an OTP server
+    assertIssues("missing_format_status_ok.erl", new MissingFormatStatusCheck(), null);
+    assertIssues("missing_format_status_other.erl", new MissingFormatStatusCheck(), null);
+  }
+
+  @Test
+  public void path_traversal() {
+    assertIssues("path_traversal.erl", new PathTraversalCheck(),
+      "Make sure this path cannot be controlled by a user; check the user part with filelib:safe_relative_path/2.",
+      5, 6, 7);
+  }
+
+  @Test
+  public void regex_injection() {
+    assertIssues("regex_injection.erl", new RegexInjectionCheck(),
+      "Make sure this regular expression cannot be controlled by a user; use a constant pattern or escape the input.",
+      5, 6, 7);
+  }
+
+  @Test
+  public void xmerl_xxe() {
+    assertIssues("xmerl_xxe.erl", new XmerlXxeCheck(),
+      "Make sure this XML parser cannot resolve external entities: pass {allow_entities, false} and a restrictive"
+        + " fetch_fun.", 5, 6, 7, 8);
+  }
+
+  @Test
+  public void receive_without_after() {
+    assertIssues("receive_without_after.erl", new ReceiveWithoutAfterCheck(),
+      "Add an \"after\" clause so that this receive cannot wait forever.", 5, 8, 9);
+  }
+
+  @Test
+  public void public_named_ets_table() {
+    assertIssues("public_named_ets_table.erl", new PublicNamedEtsTableCheck(),
+      "Make sure every process of the node may write to this table; use protected and write through the owner"
+        + " process otherwise.", 5, 6, 11, 12, 14);
+  }
+
+  @Test
+  public void variable_and_secret_names() {
+    org.junit.Assert.assertTrue(ErlangAst.isVariable("Name"));
+    org.junit.Assert.assertTrue(ErlangAst.isVariable("_Name"));
+    org.junit.Assert.assertFalse(ErlangAst.isVariable("_"));
+    org.junit.Assert.assertFalse(ErlangAst.isVariable("name"));
+    org.junit.Assert.assertFalse(ErlangAst.isVariable("'Name'"));
+    org.junit.Assert.assertFalse(ErlangAst.containsVariable(null));
+    org.junit.Assert.assertTrue(TestFiles.isTestFile(new File("apps/x/test/x_SUITE.erl")));
+    org.junit.Assert.assertTrue(TestFiles.isTestFile(new File("apps/x/test/x_helper.erl")));
+    org.junit.Assert.assertFalse(TestFiles.isTestFile(new File("apps/x/src/x.erl")));
+    org.junit.Assert.assertFalse(TestFiles.isTestFile(null));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("ExpectedMac"));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("HMACValue"));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("Sig"));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("Hashed_pwd"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("Signal"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("Machine"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("mac"));
+    // Names that describe a MAC instead of holding one, and a lone Hash (the algorithm).
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("MACSize"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("SigAlg"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("HashMethod"));
+    org.junit.Assert.assertFalse(TimingUnsafeCompareCheck.isSecretName("Hash"));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("PasswordHash"));
+    org.junit.Assert.assertTrue(TimingUnsafeCompareCheck.isSecretName("MAC"));
   }
 
 }
