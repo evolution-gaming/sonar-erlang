@@ -21,13 +21,9 @@
  */
 package org.sonar.plugins.erlang.xref;
 
-import org.sonar.api.batch.fs.FilePredicate;
-import org.sonar.api.batch.fs.FilePredicates;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.rule.ActiveRule;
 import org.sonar.api.batch.sensor.SensorContext;
-import org.sonar.api.batch.sensor.issue.NewIssue;
-import org.sonar.api.batch.sensor.issue.NewIssueLocation;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.rule.RuleKey;
 import org.sonar.api.utils.log.Logger;
@@ -150,46 +146,21 @@ public class XrefReportParser {
     if (path != null) {
       // rebar3 named the file. When it is not a project file (another app, a dependency under
       // _build/), a file found by module name would most likely be a different file, so skip it.
-      inputFile = findByPath(path);
+      inputFile = ErlangUtils.findByPath(context, path);
       if (inputFile != null) {
         line = validLine(inputFile, lineText, function);
       }
     } else {
       // Older rebar3 and plain xref name only the module.
-      inputFile = findUnique(context.fileSystem().predicates().matchesPathPattern("**/" + module + ".erl"));
+      inputFile = ErlangUtils.findUnique(context,
+          context.fileSystem().predicates().matchesPathPattern("**/" + module + ".erl"));
     }
 
     if (inputFile != null) {
-      getNewIssue(message, ruleKey, inputFile, line).save();
+      ErlangUtils.newIssue(context, ruleKey, inputFile, message, line).save();
     } else {
       LOG.debug("Xref: no project file found for line: {}", strLine);
     }
-  }
-
-  @CheckForNull
-  private InputFile findByPath(String path) {
-    FilePredicates predicates = context.fileSystem().predicates();
-    InputFile inputFile = findUnique(predicates.hasPath(path));
-    if (inputFile == null) {
-      // The report may be relative to a sub-project of the analysed base directory.
-      inputFile = findUnique(predicates.matchesPathPattern("**/" + path));
-    }
-    return inputFile;
-  }
-
-  /**
-   * Return the only file matching the predicate, or null when there is none or more than one.
-   */
-  @CheckForNull
-  private InputFile findUnique(FilePredicate predicate) {
-    InputFile found = null;
-    for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
-      if (found != null) {
-        return null;
-      }
-      found = inputFile;
-    }
-    return found;
   }
 
   /**
@@ -230,18 +201,5 @@ public class XrefReportParser {
       LOG.debug("Xref: could not read {}", inputFile, e);
       return new String[0];
     }
-  }
-
-  private NewIssue getNewIssue(String message, RuleKey ruleKey, InputFile inputFile, @Nullable Integer line) {
-    NewIssue issue = context.newIssue().forRule(ruleKey);
-    NewIssueLocation location = issue.newLocation()
-        .on(inputFile)
-        .message(message);
-    if (line != null) {
-      location.at(inputFile.selectLine(line));
-    }
-
-    issue.at(location);
-    return issue;
   }
 }

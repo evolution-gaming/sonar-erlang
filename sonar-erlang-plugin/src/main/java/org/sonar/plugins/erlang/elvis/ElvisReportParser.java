@@ -22,13 +22,9 @@
 package org.sonar.plugins.erlang.elvis;
 
 import org.apache.commons.io.FilenameUtils;
-import org.sonar.api.batch.fs.FilePredicate;
-import org.sonar.api.batch.fs.FilePredicates;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.rule.ActiveRule;
 import org.sonar.api.batch.sensor.SensorContext;
-import org.sonar.api.batch.sensor.issue.NewIssue;
-import org.sonar.api.batch.sensor.issue.NewIssueLocation;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.rule.RuleKey;
 import org.sonar.api.utils.log.Logger;
@@ -38,7 +34,6 @@ import org.sonar.plugins.erlang.ErlangUtils;
 import org.sonar.plugins.erlang.xml.XmlRuleManager;
 
 import javax.annotation.CheckForNull;
-import javax.annotation.Nullable;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -147,7 +142,7 @@ public class ElvisReportParser {
 
     InputFile inputFile = findByPath(fileName);
     if (inputFile != null) {
-      getNewIssue(validLine(inputFile, lineNumber), comment, ruleKey, inputFile).save();
+      ErlangUtils.newIssue(context, ruleKey, inputFile, comment, validLine(inputFile, lineNumber)).save();
     } else {
       LOG.debug("Elvis: no unique project file found for line: {}", strLine);
     }
@@ -159,30 +154,12 @@ public class ElvisReportParser {
    */
   @CheckForNull
   private InputFile findByPath(String path) {
-    FilePredicates predicates = context.fileSystem().predicates();
-    InputFile inputFile = findUnique(predicates.hasPath(path));
+    InputFile inputFile = ErlangUtils.findByPath(context, path);
     if (inputFile == null) {
-      inputFile = findUnique(predicates.matchesPathPattern("**/" + path));
-    }
-    if (inputFile == null) {
-      inputFile = findUnique(predicates.matchesPathPattern("**/" + FilenameUtils.getName(path)));
+      inputFile = ErlangUtils.findUnique(context,
+          context.fileSystem().predicates().matchesPathPattern("**/" + FilenameUtils.getName(path)));
     }
     return inputFile;
-  }
-
-  /**
-   * Return the only file matching the predicate, or null when there is none or more than one.
-   */
-  @CheckForNull
-  private InputFile findUnique(FilePredicate predicate) {
-    InputFile found = null;
-    for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
-      if (found != null) {
-        return null;
-      }
-      found = inputFile;
-    }
-    return found;
   }
 
   /**
@@ -197,18 +174,5 @@ public class ElvisReportParser {
     } catch (NumberFormatException e) {
       return null;
     }
-  }
-
-  private NewIssue getNewIssue(@Nullable Integer line, String message, RuleKey ruleKey, InputFile inputFile) {
-    NewIssue issue = context.newIssue().forRule(ruleKey);
-    NewIssueLocation location = issue.newLocation()
-            .on(inputFile)
-            .message(message);
-    if (line != null) {
-      location.at(inputFile.selectLine(line));
-    }
-
-    issue.at(location);
-    return issue;
   }
 }
