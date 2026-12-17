@@ -102,13 +102,13 @@ Check out how to configure Common Test for coverage in the [sample Makefile](son
 
 `sonar.erlang.xref.filename` - sets Xref report file name, located in Eunit report folder. `xref.log` by default.
 
-Both the output of current `rebar3 xref`, where each warning has a `file:line: ` prefix (for example `src/foo.erl:12: Warning: ...`), and the older format without a prefix are supported. With a prefix, the issue is placed on the reported line; without one, it is placed on the file found from the module name. Known limitation: for a function defined in a `.hrl` file, rebar3 reports the `.erl` path with the line in the `.hrl` file, so the issue may land on an unrelated line of the `.erl` file. Versions before 1.7.0 skip prefixed lines and import no issues from such a report.
+Both the output of current `rebar3 xref`, where each warning has a `file:line: ` prefix (for example `src/foo.erl:12: Warning: ...`), and the older format without a prefix are supported. With a prefix, the issue is placed on the reported line when that line starts a clause of the reported function, and on the file otherwise. This covers functions defined in a `.hrl` file, which rebar3 reports with the `.erl` path and the line in the `.hrl` file. Warnings whose path is not a file of the project, such as another app or a dependency under `_build/`, are skipped. Without a prefix, the issue is placed on the file found from the module name. Versions before 1.7.0 skip prefixed lines and import no issues from such a report.
 
 #### Elvis
 
 `sonar.erlang.elvis.filename` - sets [Elvis](https://github.com/inaka/elvis) report file name.
 
-The report must be in Elvis's parsable format (`file:line:rule:message`). With rebar3_lint, set `{elvis, [{output_format, parsable}]}` in `rebar.config`; the default `plain` and `colors` formats are not recognised. Both the old and the current elvis_core rule names are recognised (for example `line_length` and `max_line_length`, `operator_space` and `operator_spaces`). Module-level findings, which Elvis reports on line -1 (such as `no_god_modules`), are placed on the file. Known limitation: findings of Elvis rules that have no matching rule in this plugin, such as `state_record_and_type`, are not imported.
+The report must be in Elvis's parsable format (`file:line:rule:message`). With rebar3_lint, set `{elvis, [{output_format, parsable}]}` in `rebar.config`; the default `plain` and `colors` formats are not recognised. Both the old and the current elvis_core rule names are recognised (for example `line_length` and `max_line_length`, `operator_space` and `operator_spaces`). Module-level findings, which Elvis reports on line -1 (such as `no_god_modules`), are placed on the file. Run Elvis from the project base directory: report paths are matched relative to it, so in an umbrella project a path such as `src/foo.erl` reported from inside `apps/b` would be matched to the root `src/foo.erl` if one exists. Known limitation: findings of Elvis rules that have no matching rule in this plugin, such as `state_record_and_type`, are not imported.
 
 ## Development
 

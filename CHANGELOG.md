@@ -33,8 +33,10 @@
 - Cover data import no longer leaks native memory when it reads compressed terms
 - The Xref importer reads the output of current `rebar3 xref`, where each warning starts with a
   `file:line: ` prefix (optionally after `===> `, or with a path but no line). Before, these lines were
-  skipped, so no Xref issues were imported. Issues are now placed on the reported line; lines in the old
-  format without a prefix are still imported as before, on the file found from the module name.
+  skipped, so no Xref issues were imported. Issues are now placed on the reported line when it starts a
+  clause of the reported function, and on the file otherwise. Warnings whose path is not a project file
+  (another app, a dependency under `_build/`) are skipped. Lines in the old format without a prefix are
+  still imported as before, on the file found from the module name.
 - Xref issue messages start at `Warning:` and no longer include the file and line prefix
 - The Elvis importer recognises the rule names of current elvis_core releases: `max_line_length`,
   `operator_spaces`, `no_deep_nesting`, `no_god_modules`, `no_invalid_dynamic_calls`,
@@ -53,8 +55,9 @@
   those rules, activate it in a custom quality profile that extends `Sonar way`.
 - Projects that use the Xref report will see more Xref issues after upgrading, because lines that were
   skipped before are now imported
-- Known limitation: for a function defined in a `.hrl` file, rebar3 reports the `.erl` path together with
-  the line in the `.hrl` file. The issue is then placed on that line of the `.erl` file, or on the file
-  without a line if the line is past the end of the `.erl` file.
+- For a function defined in a `.hrl` file, rebar3 reports the `.erl` path together with the line in the
+  `.hrl` file. Such issues are placed on the `.erl` file without a line.
+- Run Elvis from the project base directory: report paths are matched relative to it, so a report made
+  inside an umbrella app (`apps/b`) can match a root file of the same relative path.
 - `is undefined function` warnings name the called module; when that module is not part of the project,
   no issue is created (unchanged behaviour)

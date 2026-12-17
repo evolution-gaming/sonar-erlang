@@ -73,6 +73,8 @@
         <sonar.api.plugin.version>9.14.0.375</sonar.api.plugin.version>
         <sslr.version>1.24.0.633</sslr.version>
         <maven.test.redirectTestOutputToFile>true</maven.test.redirectTestOutputToFile>
+        <!-- Mockito 1.x (cglib) needs this on JDK 16+. JaCoCo's prepare-agent prepends its agent to it. -->
+        <argLine>--add-opens java.base/java.lang=ALL-UNNAMED</argLine>
 	<sonar.coverage.jacoco.xmlReportPaths>${_rootdir}/sonar-erlang-plugin/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
@@ -206,7 +208,7 @@
 	    <plugin>
                 <groupId>org.jacoco</groupId>
 		<artifactId>jacoco-maven-plugin</artifactId>
-		<version>0.8.7</version>
+		<version>0.8.16</version>
 		<executions>
 		    <execution>
                         <id>default-prepare-agent</id>
@@ -220,6 +222,10 @@
 			    <goal>report-aggregate</goal>
 			</goals>
 			<phase>verify</phase>
+			<configuration>
+			    <!-- Without this the plugin module's own classes are left out of the report Sonar reads. -->
+			    <includeCurrentProject>true</includeCurrentProject>
+			</configuration>
 		    </execution>
 		</executions>
 	    </plugin>

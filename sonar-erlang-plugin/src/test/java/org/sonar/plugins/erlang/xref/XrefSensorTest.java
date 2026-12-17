@@ -60,20 +60,21 @@ public class XrefSensorTest {
   }
 
   /**
-   * Real rebar3 3.26 / OTP 26 output: "path:line: Warning: ..." rows, a leading "===> " on the
-   * first row, a "path: " prefix without a line, and unprefixed "is undefined function" rows.
+   * Real rebar3 3.27 / OTP 29 output for this project: "path:line: Warning: ..." rows, a leading
+   * "===> " on the first row, a "path: " prefix without a line, and unprefixed "is undefined
+   * function" rows.
    */
   @Test
-  public void importsRebar3ReportWithPathAndLine() throws Exception {
+  public void importsRebar3ReportWithPathAndLine() {
     List<String> issues = run("xref.log");
 
     assertThat(issues).containsExactlyInAnyOrder(
         "X003 r3.erl:14",
-        "X004 r3.erl:6", "X004 r3.erl:8", "X004 r3.erl:10", "X004 r3.erl:12", "X004 r3.erl:16",
-        // h/1 and h2/1 are defined in r3.hrl (lines 6 and 8); rebar3 reports them with the
-        // r3.erl path, so they land on those lines of r3.erl (known limitation).
-        "X004 r3.erl:6", "X004 r3.erl:8",
-        "X001 r3.erl:10", "X001 r3.erl:12", "X001 r3.erl:8",
+        "X004 r3.erl:6", "X004 r3.erl:8", "X004 r3.erl:10", "X004 r3.erl:16", "X004 r3b.erl:4",
+        // h/1 and h2/1 are defined in r3.hrl (lines 6 and 8). rebar3 reports them with the r3.erl
+        // path, where those lines start a/1 and b/1, so the issues go on the file only.
+        "X004 r3.erl", "X004 r3.erl",
+        "X001 r3.erl:10", "X001 r3.erl:12", "X001 r3.erl",
         // "lists.erl:" and the unprefixed X002 rows name a callee module that is not in the
         // project, so they produce no issue.
         "X005 r3b.erl:4",
@@ -81,11 +82,11 @@ public class XrefSensorTest {
   }
 
   /**
-   * Old-style rows without a prefix keep the old behaviour (file found by module, no line); a line
-   * beyond the file and a path that is not in the project fall back to the same.
+   * Old-style rows without a prefix keep the old behaviour (file found by module, no line). A line
+   * beyond the file is dropped, and a path that is not in the project gives no issue.
    */
   @Test
-  public void importsLegacyReportWithoutLines() throws Exception {
+  public void importsLegacyReportWithoutLines() {
     List<String> issues = run("xref-legacy.log");
 
     assertThat(issues).containsExactlyInAnyOrder(
@@ -93,14 +94,12 @@ public class XrefSensorTest {
         "X004 r3.erl",
         "X005 r3b.erl",
         "X006 r3.erl",
-        // src/r3.erl:40 is beyond the end of r3.erl
-        "X004 r3.erl",
-        // other/src/r3.erl is not a project file, so the module is used and its line is dropped
+        // src/r3.erl:40 is beyond the end of r3.erl; other/src/r3.erl is not a project file
         "X004 r3.erl");
   }
 
   @Test
-  public void issueMessageHasNoPathPrefix() throws Exception {
+  public void issueMessageHasNoPathPrefix() {
     run("xref.log");
 
     assertThat(context.allIssues()).isNotEmpty();
@@ -110,7 +109,7 @@ public class XrefSensorTest {
   }
 
   @Test
-  public void skipsInactiveRules() throws Exception {
+  public void skipsInactiveRules() {
     activate("X004");
 
     List<String> issues = run("xref.log");
@@ -119,7 +118,7 @@ public class XrefSensorTest {
   }
 
   @Test
-  public void missingReportCreatesNoIssues() throws Exception {
+  public void missingReportCreatesNoIssues() {
     assertThat(run("does-not-exist.log")).isEmpty();
   }
 
@@ -152,12 +151,14 @@ public class XrefSensorTest {
   }
 
   private void addFile(String path) throws Exception {
+    String content = new String(Files.readAllBytes(basedir.toPath().resolve(path)), StandardCharsets.UTF_8);
     DefaultInputFile file = new TestInputFileBuilder("test", path)
         .setLanguage("erlang")
         .setType(InputFile.Type.MAIN)
         .setModuleBaseDir(basedir.toPath())
         .setCharset(StandardCharsets.UTF_8)
-        .initMetadata(new String(Files.readAllBytes(basedir.toPath().resolve(path)), StandardCharsets.UTF_8))
+        .setContents(content)
+        .initMetadata(content)
         .build();
     context.fileSystem().add(file);
   }

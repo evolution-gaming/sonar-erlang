@@ -43,13 +43,10 @@ final class TokenLines {
     }
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
-      if (c == '\n') {
+      // "\r\n" counts once: its '\n' is counted, so a '\r' only counts when no '\n' follows.
+      boolean crlf = c == '\r' && i + 1 < value.length() && value.charAt(i + 1) == '\n';
+      if (c == '\n' || (c == '\r' && !crlf)) {
         line++;
-      } else if (c == '\r') {
-        line++;
-        if (i + 1 < value.length() && value.charAt(i + 1) == '\n') {
-          i++;
-        }
       }
     }
     return line;

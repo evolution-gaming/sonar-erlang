@@ -36,9 +36,13 @@ import org.sonar.plugins.erlang.ErlangPlugin;
 import org.sonar.plugins.erlang.ErlangUtils;
 import org.sonar.plugins.erlang.xml.XmlRuleManager;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nullable;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -55,11 +59,13 @@ public class XrefReportParser {
    * Groups: 1 file path (optional), 2 line (optional), 3 message from "Warning:" on, 4 module.
    */
   private static final String XREF_VIOLATION_ROW_REGEX =
-      "^(?:===> )?(?:(\\S+?\\.[eh]rl):(?:([0-9]+):)? )?(Warning: ([^ :]*):([^/]*)/([0-9]+) .*)$";
+      "^(?:===> )?(?:(\\S+?\\.[eh]rl):(?:(\\d+):)? )?(Warning: ([^ :]*):([^/]*)/(\\d+) .*)$";
   private static final String REPO_KEY = XrefRuleDefinition.REPOSITORY_KEY;
   private static final Logger LOG = Loggers.get(XrefReportParser.class);
   private final SensorContext context;
   private final Configuration configuration;
+  /** Source lines per file, read once for all the rows that point into it. */
+  private final Map<InputFile, String[]> fileLines = new HashMap<>();
 
   XrefReportParser(SensorContext context) {
     this.context = context;
@@ -115,41 +121,52 @@ public class XrefReportParser {
       Pattern pattern = Pattern.compile(XREF_VIOLATION_ROW_REGEX);
       while ((strLine = breader.readLine()) != null) {
         Matcher matcher = pattern.matcher(strLine);
-        if (!matcher.matches()) {
-          continue;
-        }
-
-        String path = matcher.group(1);
-        String lineText = matcher.group(2);
-        String message = matcher.group(3);
-        String module = matcher.group(4);
-
-        // Match rule messages against the text from "Warning:" on, so the prefix does not matter.
-        String key = ruleManager.getRuleKeyByMessage(message);
-        RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
-        ActiveRule rule = context.activeRules().find(ruleKey);
-        if (rule == null) {
-          continue;
-        }
-
-        InputFile inputFile = path != null ? findByPath(path) : null;
-        Integer line = null;
-        if (inputFile != null) {
-          // The line belongs to the reported path, so only use it when that path was found.
-          line = validLine(inputFile, lineText);
-        } else {
-          inputFile = findUnique(context.fileSystem().predicates().matchesPathPattern("**/" + module + ".erl"));
-        }
-
-        if (inputFile != null) {
-          getNewIssue(message, ruleKey, inputFile, line).save();
-        } else {
-          LOG.debug("Xref: no project file found for line: {}", strLine);
+        if (matcher.matches()) {
+          saveIssue(ruleManager, matcher, strLine);
         }
       }
+    } finally {
+      fileLines.clear();
     }
   }
 
+  private void saveIssue(XmlRuleManager ruleManager, Matcher matcher, String strLine) {
+    String path = matcher.group(1);
+    String lineText = matcher.group(2);
+    String message = matcher.group(3);
+    String module = matcher.group(4);
+    String function = matcher.group(5);
+
+    // Match rule messages against the text from "Warning:" on, so the prefix does not matter.
+    String key = ruleManager.getRuleKeyByMessage(message);
+    RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
+    ActiveRule rule = context.activeRules().find(ruleKey);
+    if (rule == null) {
+      return;
+    }
+
+    InputFile inputFile;
+    Integer line = null;
+    if (path != null) {
+      // rebar3 named the file. When it is not a project file (another app, a dependency under
+      // _build/), a file found by module name would most likely be a different file, so skip it.
+      inputFile = findByPath(path);
+      if (inputFile != null) {
+        line = validLine(inputFile, lineText, function);
+      }
+    } else {
+      // Older rebar3 and plain xref name only the module.
+      inputFile = findUnique(context.fileSystem().predicates().matchesPathPattern("**/" + module + ".erl"));
+    }
+
+    if (inputFile != null) {
+      getNewIssue(message, ruleKey, inputFile, line).save();
+    } else {
+      LOG.debug("Xref: no project file found for line: {}", strLine);
+    }
+  }
+
+  @CheckForNull
   private InputFile findByPath(String path) {
     FilePredicates predicates = context.fileSystem().predicates();
     InputFile inputFile = findUnique(predicates.hasPath(path));
@@ -163,6 +180,7 @@ public class XrefReportParser {
   /**
    * Return the only file matching the predicate, or null when there is none or more than one.
    */
+  @CheckForNull
   private InputFile findUnique(FilePredicate predicate) {
     InputFile found = null;
     for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
@@ -175,22 +193,46 @@ public class XrefReportParser {
   }
 
   /**
-   * rebar3 reports functions defined in a .hrl with the .erl path and the .hrl line, so a line
-   * outside the .erl file is dropped and the issue is reported on the file only.
+   * rebar3 reports a function defined in an included .hrl with the .erl path and the .hrl line. So
+   * the line is kept only when it is inside the file and starts a clause of the reported function;
+   * otherwise the issue is reported on the file only.
    */
-  private static Integer validLine(InputFile inputFile, String lineText) {
+  @CheckForNull
+  private Integer validLine(InputFile inputFile, @Nullable String lineText, String function) {
     if (lineText == null) {
       return null;
     }
+    int line;
     try {
-      int line = Integer.parseInt(lineText);
-      return line >= 1 && line <= inputFile.lines() ? line : null;
+      line = Integer.parseInt(lineText);
     } catch (NumberFormatException e) {
       return null;
     }
+    String[] lines = fileLines.computeIfAbsent(inputFile, XrefReportParser::readLines);
+    // selectLine() rejects a line past inputFile.lines(), so check that count as well.
+    boolean inFile = line >= 1 && line <= inputFile.lines() && line <= lines.length;
+    return inFile && startsClause(lines[line - 1], function) ? line : null;
   }
 
-  private NewIssue getNewIssue(String message, RuleKey ruleKey, InputFile inputFile, Integer line) {
+  private static boolean startsClause(String text, String function) {
+    String name = function.replace("'", "");
+    if (name.isEmpty()) {
+      // Otherwise the pattern would accept any line that starts with "(".
+      return false;
+    }
+    return Pattern.compile("\\s*'?" + Pattern.quote(name) + "'?\\s*\\(").matcher(text).lookingAt();
+  }
+
+  private static String[] readLines(InputFile inputFile) {
+    try {
+      return inputFile.contents().split("\\r\\n|\\r|\\n", -1);
+    } catch (IOException e) {
+      LOG.debug("Xref: could not read {}", inputFile, e);
+      return new String[0];
+    }
+  }
+
+  private NewIssue getNewIssue(String message, RuleKey ruleKey, InputFile inputFile, @Nullable Integer line) {
     NewIssue issue = context.newIssue().forRule(ruleKey);
     NewIssueLocation location = issue.newLocation()
         .on(inputFile)

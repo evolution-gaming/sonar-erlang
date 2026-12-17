@@ -60,7 +60,7 @@ public class ElvisSensorTest {
    * Real rebar3_lint 6.0.1 output in the parsable format, with the current elvis_core rule names.
    */
   @Test
-  public void importsParsableReportWithCurrentRuleNames() throws Exception {
+  public void importsParsableReportWithCurrentRuleNames() {
     assertThat(run("elvis.log")).containsExactlyInAnyOrder(
         "E002 src/el.erl:6",
         "E001 src/el.erl:4",
@@ -69,7 +69,7 @@ public class ElvisSensorTest {
   }
 
   @Test
-  public void issueMessageIsElvisMessage() throws Exception {
+  public void issueMessageIsElvisMessage() {
     run("elvis.log");
 
     List<String> messages = new ArrayList<>();
@@ -84,7 +84,7 @@ public class ElvisSensorTest {
    * beyond the file give a file-level issue; unknown rules, bad lines and unknown files are skipped.
    */
   @Test
-  public void mapsOldAndNewRuleNamesAndHandlesFileLevelFindings() throws Exception {
+  public void mapsOldAndNewRuleNamesAndHandlesFileLevelFindings() {
     assertThat(run("elvis-names.log")).containsExactlyInAnyOrder(
         "E001 src/el.erl:4",
         "E008 src/el.erl:6",
@@ -114,14 +114,14 @@ public class ElvisSensorTest {
   }
 
   @Test
-  public void skipsInactiveRules() throws Exception {
+  public void skipsInactiveRules() {
     activate("E002");
 
     assertThat(run("elvis.log")).containsExactly("E002 src/el.erl:6");
   }
 
   @Test
-  public void missingReportCreatesNoIssues() throws Exception {
+  public void missingReportCreatesNoIssues() {
     assertThat(run("does-not-exist.log")).isEmpty();
   }
 

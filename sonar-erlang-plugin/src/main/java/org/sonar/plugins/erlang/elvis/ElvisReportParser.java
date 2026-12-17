@@ -37,6 +37,8 @@ import org.sonar.plugins.erlang.ErlangPlugin;
 import org.sonar.plugins.erlang.ErlangUtils;
 import org.sonar.plugins.erlang.xml.XmlRuleManager;
 
+import javax.annotation.CheckForNull;
+import javax.annotation.Nullable;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -52,9 +54,11 @@ public class ElvisReportParser {
    * One row of Elvis's parsable output: {@code file:line:rule:message}. File-level findings (for
    * example {@code no_god_modules}) carry no node, so Elvis prints line -1 for them.
    * <p>
-   * Groups: 1 file path, 2 line, 3 rule name, 4 message.
+   * This matches the {@code :line:rule:} part only. Its first match after the first character ends
+   * the file path (which may itself hold colons, e.g. a Windows drive letter) and the rest is the
+   * message. Groups: 1 line, 2 rule name.
    */
-  private static final String ELVIS_VIOLATION_ROW_REGEX = "^(.+?):(-?[0-9]+):([A-Za-z0-9_]+):(.*)$";
+  private static final String ELVIS_VIOLATION_FIELDS_REGEX = ":(-?\\d+):(\\w+):";
   private static final String REPO_KEY = ElvisRuleDefinition.REPOSITORY_KEY;
   private static final Logger LOG = Loggers.get(ElvisReportParser.class);
   private final SensorContext context;
@@ -111,31 +115,13 @@ public class ElvisReportParser {
 
     try (BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
       String strLine;
-      Pattern pattern = Pattern.compile(ELVIS_VIOLATION_ROW_REGEX);
+      Pattern pattern = Pattern.compile(ELVIS_VIOLATION_FIELDS_REGEX);
 
       while ((strLine = bufferedReader.readLine()) != null) {
         Matcher matcher = pattern.matcher(strLine);
-
-        if (!matcher.matches()) continue;
-
-        String fileName = matcher.group(1);
-        String lineNumber = matcher.group(2);
-        String ruleName = matcher.group(3);
-        String comment = matcher.group(4).trim();
-
-        String key = elvisRuleManager.getRuleKeyByMessage(ruleName);
-
-        RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
-        ActiveRule rule = context.activeRules().find(ruleKey);
-        if (rule == null) {
-          continue;
-        }
-
-        InputFile inputFile = findByPath(fileName);
-        if (inputFile != null) {
-          getNewIssue(validLine(inputFile, lineNumber), comment, ruleKey, inputFile).save();
-        } else {
-          LOG.debug("Elvis: no unique project file found for line: {}", strLine);
+        // Start at 1 so the file path is never empty.
+        if (!strLine.isEmpty() && matcher.find(1)) {
+          saveIssue(elvisRuleManager, matcher, strLine);
         }
       }
     } catch (FileNotFoundException e) {
@@ -145,10 +131,33 @@ public class ElvisReportParser {
     }
   }
 
+  private void saveIssue(XmlRuleManager elvisRuleManager, Matcher matcher, String strLine) {
+    String fileName = strLine.substring(0, matcher.start());
+    String lineNumber = matcher.group(1);
+    String ruleName = matcher.group(2);
+    String comment = strLine.substring(matcher.end()).trim();
+
+    String key = elvisRuleManager.getRuleKeyByMessage(ruleName);
+
+    RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
+    ActiveRule rule = context.activeRules().find(ruleKey);
+    if (rule == null) {
+      return;
+    }
+
+    InputFile inputFile = findByPath(fileName);
+    if (inputFile != null) {
+      getNewIssue(validLine(inputFile, lineNumber), comment, ruleKey, inputFile).save();
+    } else {
+      LOG.debug("Elvis: no unique project file found for line: {}", strLine);
+    }
+  }
+
   /**
    * Find the reported file by its path, then relative to a sub-project, then by its name alone.
    * Each step must match exactly one file, so files that share a name are not mixed up.
    */
+  @CheckForNull
   private InputFile findByPath(String path) {
     FilePredicates predicates = context.fileSystem().predicates();
     InputFile inputFile = findUnique(predicates.hasPath(path));
@@ -164,6 +173,7 @@ public class ElvisReportParser {
   /**
    * Return the only file matching the predicate, or null when there is none or more than one.
    */
+  @CheckForNull
   private InputFile findUnique(FilePredicate predicate) {
     InputFile found = null;
     for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
@@ -179,6 +189,7 @@ public class ElvisReportParser {
    * Return the line when it is inside the file, otherwise null so the issue is reported on the
    * file only (Elvis prints -1 for file-level findings).
    */
+  @CheckForNull
   private static Integer validLine(InputFile inputFile, String lineText) {
     try {
       int line = Integer.parseInt(lineText);
@@ -188,7 +199,7 @@ public class ElvisReportParser {
     }
   }
 
-  private NewIssue getNewIssue(Integer line, String message, RuleKey ruleKey, InputFile inputFile) {
+  private NewIssue getNewIssue(@Nullable Integer line, String message, RuleKey ruleKey, InputFile inputFile) {
     NewIssue issue = context.newIssue().forRule(ruleKey);
     NewIssueLocation location = issue.newLocation()
             .on(inputFile)
