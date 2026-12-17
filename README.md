@@ -102,9 +102,13 @@ Check out how to configure Common Test for coverage in the [sample Makefile](son
 
 `sonar.erlang.xref.filename` - sets Xref report file name, located in Eunit report folder. `xref.log` by default.
 
+Known limitation: current `rebar3 xref` prints each warning with a `file:line: ` prefix (for example `src/foo.erl:12: Warning: ...`). The Xref importer in 1.7.0 does not recognise these lines and skips them, so no Xref issues are imported from such a report. A fix is planned for 1.7.1.
+
 #### Elvis
 
 `sonar.erlang.elvis.filename` - sets [Elvis](https://github.com/inaka/elvis) report file name.
+
+The report must be in Elvis's parsable format (`file:line:rule:message`). With rebar3_lint, set `{elvis, [{output_format, parsable}]}` in `rebar.config`; the default `plain` and `colors` formats are not recognised. Known limitation: several rules were renamed in newer elvis_core releases (for example `line_length` became `max_line_length` and `operator_space` became `operator_spaces`), and the 1.7.0 importer does not recognise the new names yet, so those findings are skipped. Name mapping is planned for 1.7.1.
 
 ## Development
 
