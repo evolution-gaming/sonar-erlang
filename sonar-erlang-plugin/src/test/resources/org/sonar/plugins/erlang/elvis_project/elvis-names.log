@@ -1,0 +1,17 @@
+===> Linting files...
+src/el.erl:4:line_length:Line 4 is too long.
+src/el.erl:6:operator_space:Missing space right "->" on line 6
+src/el.erl:-1:no_god_modules:This module has too many functions (30); consider breaking it into a number of modules.
+src/el.erl:0:god_modules:This module has too many functions (30).
+src/el.erl:40:nesting_level:The expression on line 40 is nested beyond the maximum level of 4.
+src/el.erl:4:no_deep_nesting:The expression on line 4 is nested beyond the maximum level of 4.
+src/el.erl:2:used_ignored_var:Ignored variable is being used on line 2.
+src/el.erl:2:used_ignored_variable:Ignored variable is being used on line 2.
+src/el.erl:2:no_used_ignored_variables:Ignored variable is being used on line 2.
+src/el.erl:1:macro_names:Invalid macro name on line 1.
+src/el.erl:1:macro_naming_convention:Invalid macro name on line 1.
+src/el.erl:4:invalid_dynamic_call:Remove the dynamic function call on line 4.
+src/el.erl:4:no_invalid_dynamic_calls:Remove the dynamic function call on line 4.
+src/el.erl:1:state_record_and_type:This module implements an OTP behavior but has no state record.
+src/el.erl:abc:no_tabs:Not a line number.
+other/src/missing.erl:1:no_tabs:This file is not in the project.

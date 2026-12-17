@@ -22,8 +22,9 @@
 package org.sonar.plugins.erlang.elvis;
 
 import org.apache.commons.io.FilenameUtils;
+import org.sonar.api.batch.fs.FilePredicate;
+import org.sonar.api.batch.fs.FilePredicates;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.fs.TextRange;
 import org.sonar.api.batch.rule.ActiveRule;
 import org.sonar.api.batch.sensor.SensorContext;
 import org.sonar.api.batch.sensor.issue.NewIssue;
@@ -47,7 +48,13 @@ import java.util.regex.Pattern;
  */
 public class ElvisReportParser {
 
-  private static final String ELVIS_VIOLATION_ROW_REGEX = "([^ :]*):([^ :]*):([^ :]*):(.*)";
+  /**
+   * One row of Elvis's parsable output: {@code file:line:rule:message}. File-level findings (for
+   * example {@code no_god_modules}) carry no node, so Elvis prints line -1 for them.
+   * <p>
+   * Groups: 1 file path, 2 line, 3 rule name, 4 message.
+   */
+  private static final String ELVIS_VIOLATION_ROW_REGEX = "^(.+?):(-?[0-9]+):([A-Za-z0-9_]+):(.*)$";
   private static final String REPO_KEY = ElvisRuleDefinition.REPOSITORY_KEY;
   private static final Logger LOG = Loggers.get(ElvisReportParser.class);
   private final SensorContext context;
@@ -120,15 +127,15 @@ public class ElvisReportParser {
 
         RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
         ActiveRule rule = context.activeRules().find(ruleKey);
-        if (rule != null) {
+        if (rule == null) {
+          continue;
+        }
 
-          String filePattern = "**/" + FilenameUtils.getName(fileName);
-          InputFile inputFile = context.fileSystem().inputFile(
-                  context.fileSystem().predicates().matchesPathPattern(filePattern));
-          if (inputFile != null) {
-            NewIssue issue = getNewIssue(lineNumber, comment, ruleKey, inputFile);
-            issue.save();
-          }
+        InputFile inputFile = findByPath(fileName);
+        if (inputFile != null) {
+          getNewIssue(validLine(inputFile, lineNumber), comment, ruleKey, inputFile).save();
+        } else {
+          LOG.debug("Elvis: no unique project file found for line: {}", strLine);
         }
       }
     } catch (FileNotFoundException e) {
@@ -138,13 +145,57 @@ public class ElvisReportParser {
     }
   }
 
-  private NewIssue getNewIssue(String line, String message, RuleKey ruleKey, InputFile inputFile) {
-    TextRange range = inputFile.selectLine(Integer.parseInt(line));
+  /**
+   * Find the reported file by its path, then relative to a sub-project, then by its name alone.
+   * Each step must match exactly one file, so files that share a name are not mixed up.
+   */
+  private InputFile findByPath(String path) {
+    FilePredicates predicates = context.fileSystem().predicates();
+    InputFile inputFile = findUnique(predicates.hasPath(path));
+    if (inputFile == null) {
+      inputFile = findUnique(predicates.matchesPathPattern("**/" + path));
+    }
+    if (inputFile == null) {
+      inputFile = findUnique(predicates.matchesPathPattern("**/" + FilenameUtils.getName(path)));
+    }
+    return inputFile;
+  }
+
+  /**
+   * Return the only file matching the predicate, or null when there is none or more than one.
+   */
+  private InputFile findUnique(FilePredicate predicate) {
+    InputFile found = null;
+    for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
+      if (found != null) {
+        return null;
+      }
+      found = inputFile;
+    }
+    return found;
+  }
+
+  /**
+   * Return the line when it is inside the file, otherwise null so the issue is reported on the
+   * file only (Elvis prints -1 for file-level findings).
+   */
+  private static Integer validLine(InputFile inputFile, String lineText) {
+    try {
+      int line = Integer.parseInt(lineText);
+      return line >= 1 && line <= inputFile.lines() ? line : null;
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
+  private NewIssue getNewIssue(Integer line, String message, RuleKey ruleKey, InputFile inputFile) {
     NewIssue issue = context.newIssue().forRule(ruleKey);
     NewIssueLocation location = issue.newLocation()
             .on(inputFile)
-            .at(range)
             .message(message);
+    if (line != null) {
+      location.at(inputFile.selectLine(line));
+    }
 
     issue.at(location);
     return issue;

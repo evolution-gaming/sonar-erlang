@@ -9,6 +9,7 @@
     </description>
     <messages>
       <message>line_length</message>
+      <message>max_line_length</message>
     </messages>
   </rule>
   <rule>
@@ -53,6 +54,8 @@
     </description>
     <messages>
       <message>invalid_macro_name</message>
+      <message>macro_names</message>
+      <message>macro_naming_convention</message>
     </messages>
   </rule>
   <rule>
@@ -86,6 +89,7 @@
     </description>
     <messages>
       <message>operator_space</message>
+      <message>operator_spaces</message>
     </messages>
   </rule>
   <rule>
@@ -97,6 +101,7 @@
     </description>
     <messages>
       <message>nesting_level</message>
+      <message>no_deep_nesting</message>
     </messages>
   </rule>
   <rule>
@@ -108,6 +113,7 @@
     </description>
     <messages>
       <message>god_modules</message>
+      <message>no_god_modules</message>
     </messages>
   </rule>
   <rule>
@@ -130,6 +136,7 @@
     </description>
     <messages>
       <message>invalid_dynamic_call</message>
+      <message>no_invalid_dynamic_calls</message>
     </messages>
   </rule>
   <rule>
@@ -141,6 +148,8 @@
     </description>
     <messages>
       <message>used_ignored_var</message>
+      <message>used_ignored_variable</message>
+      <message>no_used_ignored_variables</message>
     </messages>
   </rule>
   <rule>

@@ -36,6 +36,15 @@
   skipped, so no Xref issues were imported. Issues are now placed on the reported line; lines in the old
   format without a prefix are still imported as before, on the file found from the module name.
 - Xref issue messages start at `Warning:` and no longer include the file and line prefix
+- The Elvis importer recognises the rule names of current elvis_core releases: `max_line_length`,
+  `operator_spaces`, `no_deep_nesting`, `no_god_modules`, `no_invalid_dynamic_calls`,
+  `no_used_ignored_variables` (and `used_ignored_variable`), `macro_naming_convention` (and `macro_names`).
+  Before, findings reported under these names were skipped.
+- Elvis findings without a usable line, such as module-level findings that Elvis reports on line -1
+  (`no_god_modules`) or a line past the end of the file, are reported on the file. Before, such a row made
+  the Elvis sensor fail.
+- Elvis rows are matched to project files by path, so files that share a name (for example in umbrella
+  apps) no longer make the Elvis sensor fail. A bare file name that matches several files is skipped.
 
 ### Upgrade notes
 

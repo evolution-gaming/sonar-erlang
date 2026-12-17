@@ -1,0 +1,4 @@
+src/el.erl:4:no_debug_call:Debug call on line 4.
+apps/b/src/el.erl:2:no_debug_call:Debug call on line 2.
+b/src/el.erl:3:no_debug_call:Debug call on line 3.
+el.erl:1:no_debug_call:Two files share this name.

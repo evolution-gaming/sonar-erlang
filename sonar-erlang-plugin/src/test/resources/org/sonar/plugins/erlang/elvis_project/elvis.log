@@ -1,0 +1,4 @@
+src/el.erl:6:no_tabs:At line 6, column 7, an unexpected tab character was found; prefer spaces.
+src/el.erl:4:max_line_length:At line 4, there are too many (103) characters; prefer respecting the configured limit (limit: 100).
+src/el.erl:6:operator_spaces:At line 6, column 6, there is a missing space to the right of '->'.
+src/el.erl:4:no_debug_call:At line 4, column 9, an unexpected debug call to 'io:format/2' was found.

@@ -108,7 +108,7 @@ Both the output of current `rebar3 xref`, where each warning has a `file:line: `
 
 `sonar.erlang.elvis.filename` - sets [Elvis](https://github.com/inaka/elvis) report file name.
 
-The report must be in Elvis's parsable format (`file:line:rule:message`). With rebar3_lint, set `{elvis, [{output_format, parsable}]}` in `rebar.config`; the default `plain` and `colors` formats are not recognised. Known limitation: several rules were renamed in newer elvis_core releases (for example `line_length` became `max_line_length` and `operator_space` became `operator_spaces`), and the 1.7.0 importer does not recognise the new names yet, so those findings are skipped. Name mapping is planned for 1.7.1.
+The report must be in Elvis's parsable format (`file:line:rule:message`). With rebar3_lint, set `{elvis, [{output_format, parsable}]}` in `rebar.config`; the default `plain` and `colors` formats are not recognised. Both the old and the current elvis_core rule names are recognised (for example `line_length` and `max_line_length`, `operator_space` and `operator_spaces`). Module-level findings, which Elvis reports on line -1 (such as `no_god_modules`), are placed on the file. Known limitation: findings of Elvis rules that have no matching rule in this plugin, such as `state_record_and_type`, are not imported.
 
 ## Development
 
