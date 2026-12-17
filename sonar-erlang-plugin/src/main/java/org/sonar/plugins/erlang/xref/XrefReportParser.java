@@ -21,6 +21,8 @@
  */
 package org.sonar.plugins.erlang.xref;
 
+import org.sonar.api.batch.fs.FilePredicate;
+import org.sonar.api.batch.fs.FilePredicates;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.rule.ActiveRule;
 import org.sonar.api.batch.sensor.SensorContext;
@@ -45,7 +47,15 @@ import java.util.regex.Pattern;
  */
 public class XrefReportParser {
 
-  private static final String XREF_VIOLATION_ROW_REGEX = "Warning: ([^ :]*):([^/]*)/([0-9]+) .*";
+  /**
+   * One xref warning row. Current rebar3 prints {@code path:line: Warning: ...} (the first row may
+   * carry a leading {@code ===> }) and {@code path: Warning: ...} when it has no line. Older rebar3
+   * and plain xref print only {@code Warning: ...}.
+   * <p>
+   * Groups: 1 file path (optional), 2 line (optional), 3 message from "Warning:" on, 4 module.
+   */
+  private static final String XREF_VIOLATION_ROW_REGEX =
+      "^(?:===> )?(?:(\\S+?\\.[eh]rl):(?:([0-9]+):)? )?(Warning: ([^ :]*):([^/]*)/([0-9]+) .*)$";
   private static final String REPO_KEY = XrefRuleDefinition.REPOSITORY_KEY;
   private static final Logger LOG = Loggers.get(XrefReportParser.class);
   private final SensorContext context;
@@ -109,29 +119,85 @@ public class XrefReportParser {
           continue;
         }
 
-        String fileName = matcher.group(1);
+        String path = matcher.group(1);
+        String lineText = matcher.group(2);
+        String message = matcher.group(3);
+        String module = matcher.group(4);
 
-        String key = ruleManager.getRuleKeyByMessage(strLine);
+        // Match rule messages against the text from "Warning:" on, so the prefix does not matter.
+        String key = ruleManager.getRuleKeyByMessage(message);
         RuleKey ruleKey = RuleKey.of(REPO_KEY, key);
         ActiveRule rule = context.activeRules().find(ruleKey);
-        if (rule != null) {
-          String filePattern = "**/" + fileName + ".erl";
-          InputFile inputFile = context.fileSystem().inputFile(
-              context.fileSystem().predicates().matchesPathPattern(filePattern));
-          if (inputFile != null) {
-            NewIssue issue = getNewIssue(strLine, ruleKey, inputFile);
-            issue.save();
-          }
+        if (rule == null) {
+          continue;
+        }
+
+        InputFile inputFile = path != null ? findByPath(path) : null;
+        Integer line = null;
+        if (inputFile != null) {
+          // The line belongs to the reported path, so only use it when that path was found.
+          line = validLine(inputFile, lineText);
+        } else {
+          inputFile = findUnique(context.fileSystem().predicates().matchesPathPattern("**/" + module + ".erl"));
+        }
+
+        if (inputFile != null) {
+          getNewIssue(message, ruleKey, inputFile, line).save();
+        } else {
+          LOG.debug("Xref: no project file found for line: {}", strLine);
         }
       }
     }
   }
 
-  private NewIssue getNewIssue(String message, RuleKey ruleKey, InputFile inputFile) {
+  private InputFile findByPath(String path) {
+    FilePredicates predicates = context.fileSystem().predicates();
+    InputFile inputFile = findUnique(predicates.hasPath(path));
+    if (inputFile == null) {
+      // The report may be relative to a sub-project of the analysed base directory.
+      inputFile = findUnique(predicates.matchesPathPattern("**/" + path));
+    }
+    return inputFile;
+  }
+
+  /**
+   * Return the only file matching the predicate, or null when there is none or more than one.
+   */
+  private InputFile findUnique(FilePredicate predicate) {
+    InputFile found = null;
+    for (InputFile inputFile : context.fileSystem().inputFiles(predicate)) {
+      if (found != null) {
+        return null;
+      }
+      found = inputFile;
+    }
+    return found;
+  }
+
+  /**
+   * rebar3 reports functions defined in a .hrl with the .erl path and the .hrl line, so a line
+   * outside the .erl file is dropped and the issue is reported on the file only.
+   */
+  private static Integer validLine(InputFile inputFile, String lineText) {
+    if (lineText == null) {
+      return null;
+    }
+    try {
+      int line = Integer.parseInt(lineText);
+      return line >= 1 && line <= inputFile.lines() ? line : null;
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
+  private NewIssue getNewIssue(String message, RuleKey ruleKey, InputFile inputFile, Integer line) {
     NewIssue issue = context.newIssue().forRule(ruleKey);
     NewIssueLocation location = issue.newLocation()
         .on(inputFile)
         .message(message);
+    if (line != null) {
+      location.at(inputFile.selectLine(line));
+    }
 
     issue.at(location);
     return issue;

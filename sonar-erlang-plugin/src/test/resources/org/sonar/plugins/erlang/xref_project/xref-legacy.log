@@ -1,0 +1,8 @@
+===> Verifying dependencies...
+Warning: r3:unused_local/0 is unused local function (Xref)
+Warning: r3:a/1 is unused export (Xref)
+Warning: r3b:f/1 calls deprecated function r3:d/1 (Xref)
+Warning: r3:d/1 is deprecated function (Xref)
+Warning: nomod:nofun/1 is undefined function (Xref)
+src/r3.erl:40: Warning: r3:h/1 is unused export (Xref)
+other/src/r3.erl:6: Warning: r3:a/1 is unused export (Xref)

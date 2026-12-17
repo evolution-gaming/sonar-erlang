@@ -102,7 +102,7 @@ Check out how to configure Common Test for coverage in the [sample Makefile](son
 
 `sonar.erlang.xref.filename` - sets Xref report file name, located in Eunit report folder. `xref.log` by default.
 
-Known limitation: current `rebar3 xref` prints each warning with a `file:line: ` prefix (for example `src/foo.erl:12: Warning: ...`). The Xref importer in 1.7.0 does not recognise these lines and skips them, so no Xref issues are imported from such a report. A fix is planned for 1.7.1.
+Both the output of current `rebar3 xref`, where each warning has a `file:line: ` prefix (for example `src/foo.erl:12: Warning: ...`), and the older format without a prefix are supported. With a prefix, the issue is placed on the reported line; without one, it is placed on the file found from the module name. Known limitation: for a function defined in a `.hrl` file, rebar3 reports the `.erl` path with the line in the `.hrl` file, so the issue may land on an unrelated line of the `.erl` file. Versions before 1.7.0 skip prefixed lines and import no issues from such a report.
 
 #### Elvis
 
